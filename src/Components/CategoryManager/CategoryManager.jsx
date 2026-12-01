@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import categoryService from "../../services/CategoryService";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import "./CategoryManager.css";
 
 // ساختار درختی چند سطحی اولیه (تودرتو)
@@ -261,56 +263,117 @@ const CategoryManager = ({ onCategoriesChange }) => {
     return null;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    console.log("handleSubmit triggered!");
+const submitCategory = async () => {
+  try {
+    const payload = {
+      titleFa: formData.nameFa.trim(),
+      titleEn: formData.nameEn.trim(),
+      code: formData.code.trim() || "NEW-CODE",
+      parentId: formData.parentId ? parseInt(formData.parentId, 10) : 0,
+      sortOrder: 0,
+      isActive: true,
+      typeId: 0,
+      moduleId: 13,
+      provinceId: 0,
+      deactivateAt: new Date().toISOString(),
+    };
 
-    if (!formData.nameFa.trim()) {
-      alert("لطفاً عنوان فارسی را وارد نمایید.");
-      return;
+    const response = await categoryService.createCategory(payload);
+
+    const newNode = {
+      id: response.id,
+      nameFa: formData.nameFa.trim(),
+      nameEn: formData.nameEn.trim(),
+      code: formData.code.trim(),
+      descriptionFa: formData.descriptionFa.trim(),
+      children: [],
+    };
+
+    const updated = insertNodeRecursively(categories, payload.parentId, newNode);
+    setCategories(updated);
+
+    if (onCategoriesChange) onCategoriesChange(updated);
+
+    resetForm();
+    toast.success("طبقه‌بندی با موفقیت ثبت شد.");
+  } catch (error) {
+    console.error("خطا در ایجاد دسته‌بندی:", error);
+    toast.error("خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.");
+  }
+};
+
+const handleSubmit = (e) => {
+  e.preventDefault();
+
+  if (!formData.nameFa.trim()) {
+    toast.warning("لطفاً عنوان فارسی را وارد نمایید.");
+    return;
+  }
+
+  // نمایش پیام تأیید با تم خردلی
+  toast.info(
+    ({ closeToast }) => (
+      <div style={{ textAlign: "right", fontFamily: "inherit" }}>
+        <div style={{ fontWeight: "bold", fontSize: "15px", marginBottom: "8px" }}>
+          ⚠️ تأیید ثبت طبقه‌بندی
+        </div>
+        <div style={{ fontSize: "14px", marginBottom: "16px", color: "#444" }}>
+          آیا از ثبت این طبقه‌بندی اطمینان دارید؟
+        </div>
+        <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            onClick={() => {
+              closeToast();
+              submitCategory();
+            }}
+            style={{
+              backgroundColor: "#d97706", // رنگ خردلی / کهربایی تیره
+              color: "#fff",
+              border: "none",
+              padding: "6px 14px",
+              borderRadius: "4px",
+              cursor: "pointer",
+              fontWeight: "bold",
+            }}
+          >
+            بله، ثبت شود
+          </button>
+          <button
+            type="button"
+            onClick={closeToast}
+            style={{
+              backgroundColor: "#e5e7eb",
+              color: "#374151",
+              border: "none",
+              padding: "6px 14px",
+              borderRadius: "4px",
+              cursor: "pointer",
+            }}
+          >
+            انصراف
+          </button>
+        </div>
+      </div>
+    ),
+    {
+      position: "top-center", // نمایش در بالای صفحه (وسط)
+      autoClose: false,
+      closeOnClick: false,
+      closeButton: false,
+      draggable: false,
+      style: {
+        backgroundColor: "#ffff", // پس‌زمینه خردلی روشن (مایع/کرم)
+        border: "2px solid #f59e0b", // حاشیه خردلی
+        color: "#92400e", // رنگ متن
+        borderRadius: "8px",
+        padding: "16px",
+        marginTop: "100px", // فاصله از بالای صفحه برای قرار گرفتن در دید کاربر
+      },
     }
+  );
+};
 
-    try {
-      // 1. آماده‌سازی Payload با تبدیل parentId به عدد
-      // اگر parentId خالی باشد (شاخه اصلی)، طبق داکیومنت شما 0 می‌فرستیم
-      const payload = {
-        titleFa: formData.nameFa.trim(),
-        titleEn: formData.nameEn.trim(),
-        code: formData.code.trim() || "NEW-CODE",
-        parentId: formData.parentId ? parseInt(formData.parentId, 10) : 0, 
-        sortOrder: 0,
-        isActive: true,
-        typeId: 0,
-        moduleId: 13,
-        provinceId: 0,
-        deactivateAt: new Date().toISOString()
-      };
-
-      // 2. ارسال درخواست به API
-      const response = await categoryService.createCategory(payload);
-      
-      // 3. افزودن به درخت در فرانت‌اند (با استفاده از آیدی برگشتی از سرور)
-      const newNode = {
-        id: response.id, // آیدی واقعی از دیتابیس
-        nameFa: formData.nameFa.trim(),
-        nameEn: formData.nameEn.trim(),
-        code: formData.code.trim(),
-        descriptionFa: formData.descriptionFa.trim(),
-        children: [],
-      };
-
-      // درج در وضعیت محلی (Local State)
-      const updated = insertNodeRecursively(categories, payload.parentId, newNode);
-      setCategories(updated);
-      
-      if (onCategoriesChange) onCategoriesChange(updated);
-      resetForm();
-      
-    } catch (error) {
-      console.error("خطا در ایجاد دسته‌بندی:", error);
-      alert("خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.");
-    }
-  };
 
 
   return (

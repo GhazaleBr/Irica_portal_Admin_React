@@ -20,6 +20,175 @@ const DEFAULT_CATEGORIES = [
   "پشتیبانی",
 ];
 
+const FORM_SETTINGS_SECTIONS = [
+  {
+    title: "اطلاعات اصلی",
+    fields: [
+      { name: "titleFa", label: "عنوان فارسی", type: "text" },
+      { name: "titleEn", label: "عنوان انگلیسی", type: "text" },
+      { name: "descriptionFa", label: "توضیحات فارسی", type: "textarea" },
+      { name: "descriptionEn", label: "توضیحات انگلیسی", type: "textarea" },
+      { name: "languageId", label: "شناسه زبان", type: "number" },
+      { name: "entityStatusId", label: "شناسه وضعیت", type: "number" },
+      { name: "completeTypeId", label: "شناسه نوع تکمیل", type: "number" },
+      { name: "provinceId", label: "شناسه استان", type: "number" },
+    ],
+  },
+  {
+    title: "زمان‌بندی و وضعیت",
+    fields: [
+      {
+        name: "deactivateAt",
+        label: "زمان غیرفعال‌سازی",
+        type: "datetime-local",
+      },
+      { name: "startDate", label: "تاریخ شروع", type: "date" },
+      { name: "startTime", label: "ساعت شروع", type: "time" },
+      { name: "endDate", label: "تاریخ پایان", type: "date" },
+      { name: "endTime", label: "ساعت پایان", type: "time" },
+      { name: "sendCode", label: "ارسال کد تأیید", type: "checkbox" },
+      { name: "isActive", label: "فرم فعال است", type: "checkbox" },
+    ],
+  },
+  {
+    title: "تصاویر و متن‌های فرم",
+    fields: [
+      { name: "imageFaId", label: "شناسه تصویر فارسی", type: "number" },
+      { name: "imageEnId", label: "شناسه تصویر انگلیسی", type: "number" },
+      {
+        name: "aboveTextFa",
+        label: "متن بالای فرم (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "aboveTextEn",
+        label: "متن بالای فرم (انگلیسی)",
+        type: "textarea",
+      },
+      {
+        name: "bottomTextFa",
+        label: "متن پایین فرم (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "bottomTextEn",
+        label: "متن پایین فرم (انگلیسی)",
+        type: "textarea",
+      },
+      {
+        name: "completeTextFa",
+        label: "متن تکمیل فرم (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "completeTextEn",
+        label: "متن تکمیل فرم (انگلیسی)",
+        type: "textarea",
+      },
+    ],
+  },
+  {
+    title: "اطلاعات کاربر و پیام‌ها",
+    fields: [
+      {
+        name: "userEmailFieldId",
+        label: "شناسه فیلد ایمیل کاربر",
+        type: "number",
+      },
+      {
+        name: "userMobileFieldId",
+        label: "شناسه فیلد موبایل کاربر",
+        type: "number",
+      },
+      {
+        name: "userEmailMessageFa",
+        label: "پیام ایمیل کاربر (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "userEmailMessageEn",
+        label: "پیام ایمیل کاربر (انگلیسی)",
+        type: "textarea",
+      },
+      {
+        name: "userSmsMessageFa",
+        label: "پیامک کاربر (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "userSmsMessageEn",
+        label: "پیامک کاربر (انگلیسی)",
+        type: "textarea",
+      },
+    ],
+  },
+  {
+    title: "اطلاع‌رسانی مدیر",
+    fields: [
+      { name: "adminEmail", label: "ایمیل مدیر", type: "email" },
+      { name: "adminMobile", label: "موبایل مدیر", type: "tel" },
+      {
+        name: "adminEmailMessageFa",
+        label: "پیام ایمیل مدیر (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "adminEmailMessageEn",
+        label: "پیام ایمیل مدیر (انگلیسی)",
+        type: "textarea",
+      },
+      {
+        name: "adminSmsMessageFa",
+        label: "پیامک مدیر (فارسی)",
+        type: "textarea",
+      },
+      {
+        name: "adminSmsMessageEn",
+        label: "پیامک مدیر (انگلیسی)",
+        type: "textarea",
+      },
+    ],
+  },
+];
+
+const INITIAL_FORM_SETTINGS = {
+  titleFa: "فرم جدید",
+  titleEn: "",
+  descriptionFa: "",
+  descriptionEn: "",
+  languageId: "",
+  entityStatusId: "",
+  completeTypeId: "",
+  deactivateAt: "",
+  startDate: "",
+  startTime: "",
+  endDate: "",
+  endTime: "",
+  imageFaId: "",
+  imageEnId: "",
+  aboveTextFa: "",
+  aboveTextEn: "",
+  bottomTextFa: "",
+  bottomTextEn: "",
+  completeTextFa: "",
+  completeTextEn: "",
+  userEmailFieldId: "",
+  userMobileFieldId: "",
+  userEmailMessageFa: "",
+  userEmailMessageEn: "",
+  userSmsMessageFa: "",
+  userSmsMessageEn: "",
+  adminEmail: "",
+  adminMobile: "",
+  adminEmailMessageFa: "",
+  adminEmailMessageEn: "",
+  adminSmsMessageFa: "",
+  adminSmsMessageEn: "",
+  sendCode: false,
+  isActive: true,
+  provinceId: "",
+};
+
 function getOptions(value = "") {
   const options = value
     .split(/[,،]/)
@@ -37,10 +206,11 @@ function PreviewField({ field, inputId, value, onChange }) {
     if (field.type === "image" && value instanceof File) {
       const objectUrl = URL.createObjectURL(value);
       setImagePreview(objectUrl);
+
       return () => URL.revokeObjectURL(objectUrl);
-    } else {
-      setImagePreview(null);
     }
+
+    setImagePreview(null);
   }, [value, field.type]);
 
   if (field.type === "checkbox") {
@@ -71,6 +241,7 @@ function PreviewField({ field, inputId, value, onChange }) {
           {label}
           {field.required && <span className="fb-required"> *</span>}
         </label>
+
         <input
           id={inputId}
           name={field.id}
@@ -82,6 +253,7 @@ function PreviewField({ field, inputId, value, onChange }) {
             onChange(file);
           }}
         />
+
         {imagePreview && (
           <div className="fb-image-preview-wrapper">
             <img
@@ -187,15 +359,19 @@ export default function FormBuilder({
   );
 
   const [formTitle, setFormTitle] = useState(initialTitle);
+  const [formSettings, setFormSettings] = useState(() => ({
+    ...INITIAL_FORM_SETTINGS,
+    titleFa: initialTitle,
+  }));
+
   const [categoryOptions, setCategoryOptions] = useState(() => {
-    if (
-      initialCategory &&
-      !initialCategories.includes(initialCategory)
-    ) {
+    if (initialCategory && !initialCategories.includes(initialCategory)) {
       return [...initialCategories, initialCategory];
     }
+
     return initialCategories;
   });
+
   const [category, setCategory] = useState(
     initialCategory || initialCategories[0] || ""
   );
@@ -209,6 +385,19 @@ export default function FormBuilder({
   const categoryInputId = `${instanceId}-category`;
   const newCategoryInputId = `${instanceId}-new-category`;
   const headingId = `${instanceId}-preview-heading`;
+
+  function updateFormSetting(name, value) {
+    setFormSettings((current) => ({
+      ...current,
+      [name]: value,
+    }));
+
+    if (name === "titleFa") {
+      setFormTitle(value);
+    }
+
+    setSubmittedData(null);
+  }
 
   function addCategory(event) {
     event.preventDefault();
@@ -254,6 +443,7 @@ export default function FormBuilder({
         if (!current[id] || validOptions.includes(current[id])) {
           return current;
         }
+
         return { ...current, [id]: "" };
       });
     }
@@ -287,10 +477,7 @@ export default function FormBuilder({
       }
 
       const next = [...current];
-      [next[index], next[targetIndex]] = [
-        next[targetIndex],
-        next[index],
-      ];
+      [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
 
       return next;
     });
@@ -312,9 +499,11 @@ export default function FormBuilder({
         if (field.type === "checkbox") {
           return [field.id, formData.has(field.id)];
         }
+
         if (field.type === "file" || field.type === "image") {
           return [field.id, answers[field.id] || null];
         }
+
         return [field.id, formData.get(field.id) ?? ""];
       })
     );
@@ -329,8 +518,7 @@ export default function FormBuilder({
           label,
           placeholder,
           required,
-          options:
-            type === "select" ? getOptions(options) : undefined,
+          options: type === "select" ? getOptions(options) : undefined,
         })
       ),
       responses,
@@ -352,7 +540,11 @@ export default function FormBuilder({
             className="fb-title-input"
             type="text"
             value={formTitle}
-            onChange={(event) => setFormTitle(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setFormTitle(value);
+              updateFormSetting("titleFa", value);
+            }}
             placeholder="عنوان فرم را وارد کنید"
           />
         </div>
@@ -400,6 +592,16 @@ export default function FormBuilder({
           >
             طراحی فرم
           </button>
+
+          <button
+            type="button"
+            className={activeView === "settings" ? "fb-tab active" : "fb-tab"}
+            aria-pressed={activeView === "settings"}
+            onClick={() => setActiveView("settings")}
+          >
+            تنظیمات فرم
+          </button>
+
           <button
             type="button"
             className={activeView === "preview" ? "fb-tab active" : "fb-tab"}
@@ -439,7 +641,10 @@ export default function FormBuilder({
             <article className="fb-card" key={field.id}>
               <div className="fb-card-header">
                 <h3>
-                  {FIELD_TYPES.find((type) => type.value === field.type)?.label}
+                  {
+                    FIELD_TYPES.find((type) => type.value === field.type)
+                      ?.label
+                  }
                 </h3>
 
                 <div className="fb-button-row">
@@ -451,6 +656,7 @@ export default function FormBuilder({
                   >
                     ↑
                   </button>
+
                   <button
                     type="button"
                     disabled={index === fields.length - 1}
@@ -459,6 +665,7 @@ export default function FormBuilder({
                   >
                     ↓
                   </button>
+
                   <button
                     type="button"
                     className="fb-danger"
@@ -535,6 +742,60 @@ export default function FormBuilder({
             </article>
           ))}
         </div>
+      ) : activeView === "settings" ? (
+        <div className="fb-stack">
+          {FORM_SETTINGS_SECTIONS.map((section) => (
+            <section className="fb-card" key={section.title}>
+              <h2>{section.title}</h2>
+
+              <div className="fb-editor-grid">
+                {section.fields.map((field) =>
+                  field.type === "checkbox" ? (
+                    <label
+                      className="fb-check fb-full-width"
+                      key={field.name}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formSettings[field.name])}
+                        onChange={(event) =>
+                          updateFormSetting(
+                            field.name,
+                            event.target.checked
+                          )
+                        }
+                      />
+                      <span>{field.label}</span>
+                    </label>
+                  ) : (
+                    <label className="fb-group" key={field.name}>
+                      <span>{field.label}</span>
+
+                      {field.type === "textarea" ? (
+                        <textarea
+                          rows={3}
+                          value={formSettings[field.name]}
+                          onChange={(event) =>
+                            updateFormSetting(field.name, event.target.value)
+                          }
+                        />
+                      ) : (
+                        <input
+                          type={field.type}
+                          step={field.type === "number" ? "1" : undefined}
+                          value={formSettings[field.name]}
+                          onChange={(event) =>
+                            updateFormSetting(field.name, event.target.value)
+                          }
+                        />
+                      )}
+                    </label>
+                  )
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
       ) : (
         <div className="fb-stack">
           <form
@@ -574,18 +835,28 @@ export default function FormBuilder({
           {submittedData && (
             <section className="fb-result" aria-live="polite">
               <h3>داده‌های ثبت‌شده (JSON)</h3>
-              <p className="fb-muted" style={{ fontSize: '0.875rem', marginTop: '0.25rem' }}>
-                * فیلدهای فایل و تصویر به صورت آبجکت File ذخیره می‌شوند و در خروجی JSON به نمایش درنمی‌آیند اما در داده‌های ارسالی موجودند.
+
+              <p
+                className="fb-muted"
+                style={{ fontSize: "0.875rem", marginTop: "0.25rem" }}
+              >
+                فیلدهای فایل و تصویر به صورت آبجکت File ذخیره می‌شوند و در
+                خروجی JSON به نمایش درنمی‌آیند، اما در داده‌های ارسالی موجودند.
               </p>
+
               <pre dir="ltr">
                 {JSON.stringify(
                   {
                     ...submittedData,
                     responses: Object.fromEntries(
-                      Object.entries(submittedData.responses).map(([k, v]) => [
-                        k,
-                        v instanceof File ? `[File: ${v.name}]` : v,
-                      ])
+                      Object.entries(submittedData.responses).map(
+                        ([key, value]) => [
+                          key,
+                          typeof File !== "undefined" && value instanceof File
+                            ? `[File: ${value.name}]`
+                            : value,
+                        ]
+                      )
                     ),
                   },
                   null,

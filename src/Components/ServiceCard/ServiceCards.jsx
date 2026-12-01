@@ -27,7 +27,7 @@ const servicesData = [
   />, link: '/createsubportal' },
   { id: 17, category: 'dashboard', title: 'درج محتوا', desc: 'بارگذاری بخشنامه‌های جدید', icon: <SearchCheck size={20} />, link: '/addcontent' },
   { id: 18, category: 'dashboard', title: 'درج طبقه بندی', desc: 'درج طبقه بندی', icon: <img src={categoryIcon} alt="مشاهده جزئیات" style={{ width: '50px', height: '50px', objectFit: 'contain' }} 
-  />, link: '/createcategory' },
+  />, link: '/addcategory' },
   { id: 19, category: 'dashboard', title: 'درج بنر', desc: 'درج بنر ویژه خبری', icon: <SearchCheck size={20} />, link: '/createbanner' },
   { id: 20, category: 'dashboard', title: 'درج چندرسانه‌ای', desc: 'آپلود فایل‌های صوتی و تصویری', icon: <SearchCheck size={20} />, link: '/uploadmedia' }
 ];
