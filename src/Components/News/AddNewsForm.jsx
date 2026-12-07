@@ -210,7 +210,6 @@ const AddNewsForm = () => {
   const statusOptions = [
     { id: 1, titleFa: "پیش‌نویس", titleEn: "Draft" },
     { id: 2, titleFa: "انتشار", titleEn: "Publish" },
-    { id: 3, titleFa: "بایگانی", titleEn: "Archive" },
   ];
 
   useEffect(() => {

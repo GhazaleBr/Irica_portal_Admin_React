@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getNews } from '../../services/getNewsService';
 import './NewsSearchModal.css';
 
-export default function NewsSearchModal({ show = true, onHide, onSelectNews }) {
+export default function NewsSearchModal({ show = true, onHide, onSelectNews, onToggleActive }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -56,6 +56,17 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews }) {
     }
   };
 
+  // مدیریت غیرفعالسازی خبر
+  const handleDeactivateClick = (e, news) => {
+    e.stopPropagation(); // جلوگیری از تریگر شدن رویداد کلیک آیتم والد (handleSelect)
+    if (onToggleActive) {
+      onToggleActive(news);
+    } else {
+      console.log('غیرفعالسازی خبر با شناسه:', news.id);
+      // اینجا می‌توانید درخواست API مربوط به غیرفعالسازی را قرار دهید یا state محلی را آپدیت کنید
+    }
+  };
+
   if (!show) return null;
 
   return (
@@ -96,19 +107,30 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews }) {
 
           {!loading &&
             results.map((news) => (
-              <button
-                key={news.id}
-                type="button"
-                className="nsm-item"
-                onClick={() => handleSelect(news)}
-              >
-                <span>{news.title}</span>
-                {news.publishDate && (
-                  <span className="nsm-badge">
-                    تاریخ: {news.publishDate}
-                  </span>
-                )}
-              </button>
+              <div key={news.id} className="nsm-item-wrapper" style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}>
+                <button
+                  type="button"
+                  className="nsm-item"
+                  style={{ flex: 1 }}
+                  onClick={() => handleSelect(news)}
+                >
+                  <span>{news.title}</span>
+                  {news.publishDate && (
+                    <span className="nsm-badge">
+                      تاریخ: {news.publishDate}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="nsm-btn-deactivate"
+                  style={{ marginRight: '8px', whiteSpace: 'nowrap' }}
+                  onClick={(e) => handleDeactivateClick(e, news)}
+                  title="غیرفعال‌سازی خبر"
+                >
+                  غیرفعال
+                </button>
+              </div>
             ))}
         </div>
 

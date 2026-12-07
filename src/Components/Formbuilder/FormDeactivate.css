@@ -1,0 +1,24 @@
+.fb-deactivate-results {
+  overflow-x: auto;
+}
+
+.fb-deactivate-table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.fb-deactivate-table th,
+.fb-deactivate-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.fb-deactivate-table th {
+  background: #f8fafc;
+}
+
+.fb-deactivate-table button {
+  white-space: nowrap;
+}

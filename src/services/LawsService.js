@@ -72,3 +72,21 @@ export const assignFileToDirective = async (payload) => {
   const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
   return response.data;
 };
+
+export const deactivateDirective = async (payload) => {
+  const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
+  return response.data;
+};
+
+
+
+export const getDirectiveById = async (payload) => {
+  const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
+  return response.data;
+};
+
+export const searchDirectives = async (payload) => {
+  const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
+  return response.data;
+};
+

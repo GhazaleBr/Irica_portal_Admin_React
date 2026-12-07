@@ -21,8 +21,8 @@ const servicesData = [
   { id: 12, category: 'dashboard', title: 'درج بخشنامه', desc: 'ثبت خبر جدید در سامانه', icon: <SearchCheck size={20} />, link: '/addlaws' },
   { id: 13, category: 'dashboard', title: 'درج قرارداد', desc: 'ثبت و تنظیم قراردادهای جدید', icon: <SearchCheck size={20} />, link: '/addcontract' },
   { id: 14, category: 'dashboard', title: 'درج مناقصه', desc: 'ثبت و تنظیم مناقصه جدید', icon: <img src={tenderIcon} alt="مشاهده جزئیات" style={{ width: '50px', height: '50px', objectFit: 'contain' }} 
-  />, link: '/addtender' },
-  { id: 15, category: 'dashboard', title: 'درج فرم', desc: 'ثبت و تنظیم فرم', icon: <SearchCheck size={20} />, link: '/addform' },
+  />, link: '/tender' },
+  { id: 15, category: 'dashboard', title: 'درج فرم', desc: 'ثبت و تنظیم فرم', icon: <SearchCheck size={20} />, link: '/form' },
   { id: 16, category: 'dashboard', title: 'ساخت زیر پورتال', desc: 'ثبت و تنظیم زیر پورتال', icon: <img src={subportalIcon} alt="مشاهده جزئیات" style={{ width: '50px', height: '50px', objectFit: 'contain' }} 
   />, link: '/createsubportal' },
   { id: 17, category: 'dashboard', title: 'درج محتوا', desc: 'بارگذاری بخشنامه‌های جدید', icon: <SearchCheck size={20} />, link: '/addcontent' },

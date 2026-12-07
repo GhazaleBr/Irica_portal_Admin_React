@@ -1,0 +1,31 @@
+.tender-results-scroll {
+  overflow-x: auto;
+}
+
+.tender-results-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.tender-results-table th,
+.tender-results-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tender-results-table th {
+  background-color: #f8fafc;
+}
+
+.tender-results-deactivate {
+  background-color: #b91c1c;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.tender-results-deactivate:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

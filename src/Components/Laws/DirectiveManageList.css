@@ -1,0 +1,204 @@
+/* طرح‌بندی ۳ ستونه فرم جستجو */
+.form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* جدول نتایج */
+.results-wrapper {
+  margin-top: 24px;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.directives-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 13px;
+}
+
+.directives-table th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  padding: 12px 14px;
+  border-bottom: 2px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.directives-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.directives-table tr:hover {
+  background-color: #f8fafc;
+}
+
+.directives-table tr.row-revoked {
+  background-color: #fef2f2;
+  opacity: 0.85;
+}
+
+.mono-text {
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.bold-text {
+  font-weight: 600;
+}
+
+/* برچسب‌های وضعیت */
+.status-pill {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-status-active {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.badge-status-expired {
+  background-color: #fef9c3;
+  color: #854d0e;
+}
+
+.badge-status-revoked {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-status-draft {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+/* اکشن‌های جدول */
+.table-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-action-view {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-action-view:hover {
+  background-color: #bae6fd;
+}
+
+.btn-action-deactivate {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.btn-action-deactivate:hover {
+  background-color: #fecaca;
+}
+
+.deactivated-hint {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* وضعیت خالی یا بارگذاری */
+.loading-state, .empty-state {
+  text-align: center;
+  padding: 40px 16px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* مودال تایید ابطال */
+.deactivate-confirm-modal {
+  background: #ffffff;
+  border-radius: 12px;
+  max-width: 500px;
+  width: 90%;
+  padding: 24px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+.deactivate-modal-header h3 {
+  margin: 0 0 16px;
+  color: #991b1b;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.highlighted-directive-name {
+  background: #f8fafc;
+  border-right: 3px solid #ef4444;
+  padding: 10px 12px;
+  margin: 12px 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.danger-text {
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.deactivate-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.btn-danger-confirm {
+  background-color: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-danger-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.attachment-download-link {
+  font-size: 11px;
+  color: #2563eb;
+  text-decoration: none;
+  margin-top: 4px;
+  display: inline-block;
+}

@@ -22,6 +22,11 @@ import MediaUploader from './Components/Media/MediaUploader';
 import UserProfile from './Components/UserProfile/UserProfile';
 import TenderForm from './Components/Tender/TenderForm';
 import FormBuilder from './Components/Formbuilder/FormBuilder';
+import DirectiveManageList from './Components/Laws/DirectiveManageList';
+import ContractManageList from './Components/Contract/ContractManageList';
+import TenderDeactivate from './Components/Tender/TenderDeactivate';
+import FormDeactivate from './Components/Formbuilder/FormDeactivate';
+import ContentDeactivate from './Components/Content/ContentDeactivate';
 
 // سرویس‌ها و استایل
 import { getUserInfo } from './services/getuserinfo';
@@ -145,6 +150,11 @@ function App() {
     { title: 'ویرایش مناقصه', description: 'ویرایش، به‌روزرسانی و مدیریت مناقصه ثبت‌شده', to: '/tender/edit', type: 'edit' }
   ];
 
+    const formCardsData = [
+    { title: 'درج فرم', description: 'ثبت و ایجاد فرم جدید در سامانه', to: '/form/create', type: 'create' },
+    { title: 'ویرایش فرم', description: 'ویرایش، به‌روزرسانی و مدیریت فرم ثبت‌شده', to: '/form/edit', type: 'edit' }
+  ];
+
   const isAuthenticated = Boolean(token);
 
   return (
@@ -225,6 +235,15 @@ function App() {
               }
             />
 
+            <Route
+              path="/addlaws/edit"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <DirectiveManageList />
+                </ProtectedRoute>
+              }
+            />
+
             {/* ماژول قراردادها */}
             <Route
               path="/addcontract"
@@ -243,6 +262,15 @@ function App() {
               }
             />
 
+            <Route
+              path="/addcontract/edit"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <ContractManageList />
+                </ProtectedRoute>
+              }
+            />
+
             {/* ماژول محتوا */}
             <Route
               path="/addcontent"
@@ -257,6 +285,15 @@ function App() {
               element={
                 <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
                   <ContentAddForm />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/addcontent/edit"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <ContentDeactivate />
                 </ProtectedRoute>
               }
             />
@@ -330,18 +367,52 @@ function App() {
               }
             />
             <Route
-              path="/addtender"
+              path="/tender/"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <Card cards={tenderCardsData} activeModal={activeModal} setActiveModal={setActiveModal} />
+                </ProtectedRoute>
+              } 
+            />
+            <Route
+              path="tender/create"
               element={
                 <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
                   <TenderForm />
                 </ProtectedRoute>
-              }
+              } 
             />
             <Route
-              path="/addform"
+              path="tender/edit"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <TenderDeactivate/>
+                </ProtectedRoute>
+              } 
+            />
+
+            <Route
+              path="/form"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <Card cards={formCardsData} activeModal={activeModal} setActiveModal={setActiveModal} />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/form/create"
               element={
                 <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
                   <FormBuilder />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/form/edit"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <FormDeactivate />
                 </ProtectedRoute>
               }
             />
