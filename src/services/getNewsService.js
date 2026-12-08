@@ -1,26 +1,33 @@
 import api from './getapi';
 
 /**
- * دریافت لیست اخبار
- * نکته: اگر در api.js یا env کلمه admin وجود دارد، مسیر را در اینجا اصلاح می‌کنیم.
+ * دریافت لیست اخبار پنل ادمین
+ * Endpoint: GET /api/admin/news
  */
 export const getNews = async (params = {}) => {
   try {
-    // استفاده از مسیر مستقیم /api/news طبق تصویر Swagger
-    const response = await api.get('/api/news', {
+    const {
+      Search,
+      CategoryId,
+      Featured,
+      Page = 1,
+      PageSize = 10, // پیش‌فرض ۱۰ عدد در هر صفحه
+    } = params;
+
+    const response = await api.get('/admin/news', {
       params: {
-        Search: params.Search || undefined,
-        CategoryId: params.CategoryId || undefined,
-        Featured: params.Featured,
-        Page: params.Page || 1,
-        PageSize: params.PageSize || 5,
+        // اگر سرچ تعریف شده باشد، حتی اگر رشته خالی '' باشد ارسال می‌شود تا کل اخبار بیاید
+        Search: Search !== undefined ? Search : undefined,
+        CategoryId: CategoryId || undefined,
+        Featured: Featured !== undefined ? Featured : undefined,
+        Page: Page || 1,
+        PageSize: PageSize || 10,
       },
     });
 
     return response.data;
   } catch (error) {
-    // چاپ خطا برای بررسی اینکه URL نهایی چیست
-    console.error('Error fetching news from:', error.config?.url, error);
+    console.error('Error fetching admin news from:', error.config?.url, error);
     throw error;
   }
 };

@@ -27,6 +27,8 @@ import ContractManageList from './Components/Contract/ContractManageList';
 import TenderDeactivate from './Components/Tender/TenderDeactivate';
 import FormDeactivate from './Components/Formbuilder/FormDeactivate';
 import ContentDeactivate from './Components/Content/ContentDeactivate';
+import CategoryDeactivation from './Components/CategoryManager/CategoryDeactivation';
+
 
 // سرویس‌ها و استایل
 import { getUserInfo } from './services/getuserinfo';
@@ -154,6 +156,12 @@ function App() {
     { title: 'درج فرم', description: 'ثبت و ایجاد فرم جدید در سامانه', to: '/form/create', type: 'create' },
     { title: 'ویرایش فرم', description: 'ویرایش، به‌روزرسانی و مدیریت فرم ثبت‌شده', to: '/form/edit', type: 'edit' }
   ];
+
+  const bannerCardsData = [
+    { title: 'درج بنر', description: 'ثبت و ایجاد بنر جدید در سامانه', to: '/banner/create', type: 'create' },
+    { title: 'ویرایش بنر', description: 'ویرایش، به‌روزرسانی و مدیریت بنر ثبت‌شده', to: '/banner/edit', type: 'edit' }
+  ];
+
 
   const isAuthenticated = Boolean(token);
 
@@ -316,9 +324,29 @@ function App() {
               }
             />
 
-            {/* بنر و زیرپرتال */}
             <Route
-              path="/createbanner"
+              path="/addcategory/edit"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                  <CategoryDeactivation />
+                </ProtectedRoute>
+              }
+            />
+
+
+            {/* بنر و زیرپرتال */}
+
+            
+            <Route
+              path="/banner"
+              element={
+                <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
+                <Card cards={bannerCardsData} activeModal={activeModal} setActiveModal={setActiveModal} />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/banner/create"
               element={
                 <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
                   <BannerCustomizer
@@ -328,6 +356,9 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+
+
             <Route
               path="/createsubportal"
               element={

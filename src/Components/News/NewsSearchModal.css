@@ -103,7 +103,7 @@
   padding: 10px 22px;
   border: none;
   border-radius: 10px;
-  background-color: #ce8b0d !important; /* استفاده از !important برای اطمینان از اعمال رنگ */
+  background-color: #ce8b0d !important;
   color: #fff;
   cursor: pointer;
   transition: background-color 0.2s;
@@ -136,15 +136,22 @@
   color: #9ca3af;
 }
 
+/* لفاف آیتم خبر و دکمه غیرفعال */
+.nsm-item-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .nsm-item {
   font-family: inherit;
-  width: 100%;
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  margin-bottom: 8px;
   background: #fdfdfd;
   border: 1px solid #edf0f5;
   border-radius: 10px;
@@ -168,6 +175,35 @@
   background: #fcf4e2;
   border-radius: 999px;
   padding: 4px 10px;
+}
+
+/* دکمه غیرفعال‌سازی */
+.nsm-btn-deactivate {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border: 1px solid #fee2e2;
+  border-radius: 10px;
+  background-color: #fef2f2;
+  color: #dc2626;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nsm-btn-deactivate:hover {
+  background-color: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.nsm-btn-deactivate:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* فوتر */

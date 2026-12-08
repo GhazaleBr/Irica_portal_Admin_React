@@ -10,25 +10,27 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews, onT
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
 
-  // بستن یا بازگشت به مسیر قبلی
+  // بستن مودال یا بازگشت به مسیر قبلی
   const handleClose = () => {
     if (onHide) {
       onHide();
     } else {
-      navigate(-1); // بازگشت به صفحه قبل (داشبورد)
+      navigate(-1);
     }
   };
 
-  // تابع فراخوانی API
+  // دریافت اخبار از API (۱۰ تا در هر درخواست)
   const fetchNews = async (searchTerm = '') => {
     setLoading(true);
     try {
       const data = await getNews({
-        Search: searchTerm,
+        Search: searchTerm.trim(),
         Page: 1,
-        PageSize: 5,
+        PageSize: 10,
       });
-      setResults(data?.items || []);
+
+      // از آنجا که خروجی API یک آرایه مستقیم است:
+      setResults(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('خطا در بارگذاری اخبار:', error);
       setResults([]);
@@ -37,7 +39,7 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews, onT
     }
   };
 
-  // بارگذاری داده‌ها در ابتدای لود
+  // بارگذاری داده‌ها هنگام باز شدن مودال (کل اخبار)
   useEffect(() => {
     if (show) {
       setQuery('');
@@ -46,24 +48,22 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews, onT
     }
   }, [show]);
 
-  // انتخاب یک خبر برای ویرایش
+  // انتخاب خبر برای ویرایش
   const handleSelect = (news) => {
     if (onSelectNews) {
       onSelectNews(news);
     } else {
-      // هدایت به صفحه ویرایش با شناسه خبر
       navigate(`/addnews/edit/${news.id}`, { state: { news } });
     }
   };
 
   // مدیریت غیرفعالسازی خبر
   const handleDeactivateClick = (e, news) => {
-    e.stopPropagation(); // جلوگیری از تریگر شدن رویداد کلیک آیتم والد (handleSelect)
+    e.stopPropagation(); // جلوگیری از انتخاب خبر هنگام کلیک روی دکمه
     if (onToggleActive) {
       onToggleActive(news);
     } else {
       console.log('غیرفعالسازی خبر با شناسه:', news.id);
-      // اینجا می‌توانید درخواست API مربوط به غیرفعالسازی را قرار دهید یا state محلی را آپدیت کنید
     }
   };
 
@@ -79,17 +79,29 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews, onT
           </button>
         </div>
 
-        <form className="nsm-search-form" onSubmit={(e) => {
-          e.preventDefault();
-          setSearched(true);
-          fetchNews(query.trim());
-        }}>
+        <form
+          className="nsm-search-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cleanQuery = query.trim();
+            setSearched(cleanQuery.length > 0);
+            fetchNews(cleanQuery);
+          }}
+        >
           <input
             type="text"
             className="nsm-input"
             placeholder="عنوان یا عبارت مورد نظر را وارد کنید..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setQuery(val);
+              // اگر فیلد کاملاً پاک شد، کل اخبار دوباره لود شود
+              if (val.trim() === '') {
+                setSearched(false);
+                fetchNews('');
+              }
+            }}
           />
           <button type="submit" className="nsm-btn-search" disabled={loading}>
             {loading ? 'در حال جستجو...' : 'جستجو'}
@@ -107,29 +119,30 @@ export default function NewsSearchModal({ show = true, onHide, onSelectNews, onT
 
           {!loading &&
             results.map((news) => (
-              <div key={news.id} className="nsm-item-wrapper" style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}>
+              <div
+                key={news.id}
+                className="nsm-item-wrapper"
+                style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}
+              >
                 <button
                   type="button"
                   className="nsm-item"
                   style={{ flex: 1 }}
                   onClick={() => handleSelect(news)}
                 >
+                  {/* طبق درخواست شما، فقط عنوان خبر نمایش داده می‌شود */}
                   <span>{news.title}</span>
-                  {news.publishDate && (
-                    <span className="nsm-badge">
-                      تاریخ: {news.publishDate}
-                    </span>
-                  )}
                 </button>
-                <button
-                  type="button"
-                  className="nsm-btn-deactivate"
-                  style={{ marginRight: '8px', whiteSpace: 'nowrap' }}
-                  onClick={(e) => handleDeactivateClick(e, news)}
-                  title="غیرفعال‌سازی خبر"
-                >
-                  غیرفعال
-                </button>
+
+<button
+  type="button"
+  className="nsm-btn-deactivate"
+  onClick={(e) => handleDeactivateClick(e, news)}
+  title="غیرفعال‌سازی خبر"
+>
+  غیرفعال
+</button>
+
               </div>
             ))}
         </div>
