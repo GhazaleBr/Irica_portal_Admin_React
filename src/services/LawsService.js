@@ -60,33 +60,47 @@ export const postDirective = async (payload) => {
 
 /**
  * ۳. انتساب فایل آپلود شده به بخشنامه / قانون
- * فرمت ارسالی دقیقاً:
- * {
- *   "lawId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
- *   "fileId": 0,
- *   "sortOrder": 0,
- *   "languageId": 0
- * }
  */
 export const assignFileToDirective = async (payload) => {
   const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
   return response.data;
 };
 
-export const deactivateDirective = async (payload) => {
-  const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
+/**
+ * ۴. دریافت تمام بخشنامه‌ها
+ * بر اساس اندپوینت GET /admin/laws
+ */
+export const searchDirectives = async (params = {}) => {
+  const response = await api.get('/admin/laws', {
+    ...getAuthHeaders(),
+    params: params, // در صورت پشتیبانی سرور از کوئری پارامترها
+  });
   return response.data;
 };
 
-
-
-export const getDirectiveById = async (payload) => {
-  const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
+/**
+ * ۵. دریافت یک بخشنامه با شناسه
+ */
+export const getDirectiveById = async (id) => {
+  const response = await api.get(`/admin/laws/${id}`, getAuthHeaders());
   return response.data;
 };
 
-export const searchDirectives = async (payload) => {
-  const response = await api.post('/admin/laws/attachments', payload, getAuthHeaders());
+/**
+ * ۶. غیرفعالسازی / ابطال بخشنامه
+ * (توجه: متد و اندپوینت دقیق بر اساس روت بک‌اند شما تنظیم می‌شود)
+ */
+/**
+ * ۶. غیرفعالسازی / ابطال بخشنامه
+ * بر اساس اندپوینت POST /admin/laws/{id}/deactivate
+ * @param {string|number|Object} idOrPayload - شناسه بخشنامه یا آبجکت حاوی id
+ */
+export const deactivateDirective = async (idOrPayload) => {
+  const id = typeof idOrPayload === 'object' 
+    ? (idOrPayload?.lawId || idOrPayload?.id) 
+    : idOrPayload;
+
+  // اگر baseURL شما شامل /api نیست، پیشوند /api را اضافه کنید: `/api/admin/laws/${id}/deactivate`
+  const response = await api.post(`/admin/laws/${id}/deactivate`, {}, getAuthHeaders());
   return response.data;
 };
-

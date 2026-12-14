@@ -2,6 +2,12 @@ import api from './api'; // فرض بر این است که اینس‌تنس axi
 
 export const contentService = {
   // --- مدیریت محتوا (Contents) ---
+
+  // دریافت لیست تمام محتواها (GET /api/admin/contents)
+  getAllContents: async () => {
+    const response = await api.get('admin/contents');
+    return response.data;
+  },
   
   // ایجاد یا مدیریت محتواها
   manageContents: async (payload) => {
@@ -101,32 +107,29 @@ export const contentService = {
     return response.data;
   },
 
-uploadMediaImage: async (fileObj, titleText, modelName = "contents") => {
-  const formData = new FormData();
-  const isImage = fileObj?.type?.startsWith("image/");
+  // --- آپلود مدیا ---
+  uploadMediaImage: async (fileObj, titleText, modelName = "contents") => {
+    const formData = new FormData();
+    const isImage = fileObj?.type?.startsWith("image/");
 
-  formData.append("file", fileObj);
-  formData.append(
-    "title",
-    titleText || (isImage ? "News Image" : "News Attachment")
-  );
-  formData.append(
-    "description",
-    isImage
-      ? "Uploaded from news panel"
-      : "Attachment uploaded from news panel"
-  );
-  formData.append("imageTypeId", isImage ? "2" : "0");
+    formData.append("file", fileObj);
+    formData.append(
+      "title",
+      titleText || (isImage ? "News Image" : "News Attachment")
+    );
+    formData.append(
+      "description",
+      isImage
+        ? "Uploaded from news panel"
+        : "Attachment uploaded from news panel"
+    );
+    formData.append("imageTypeId", isImage ? "2" : "0");
 
-  const response = await api.post(
-    `admin/media/upload/${modelName}`,
-    formData
-  );
+    const response = await api.post(
+      `admin/media/upload/${modelName}`,
+      formData
+    );
 
-  return response.data;
-},
-
-  
-
-
+    return response.data;
+  },
 };

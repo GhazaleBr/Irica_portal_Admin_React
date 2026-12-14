@@ -2,6 +2,12 @@ import api from './api'; // فرض بر این است که فایل بالا ب�
 
 export const contractService = {
   // --- مدیریت قراردادها (Contracts) ---
+
+    // دریافت فهرست قراردادها
+  getContracts: async () => {
+    const response = await api.get("admin/contracts");
+    return response.data;
+  },
   
   // ایجاد یا جستجوی قراردادها
   manageContracts: async (payload) => {

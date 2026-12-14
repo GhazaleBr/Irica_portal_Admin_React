@@ -28,6 +28,7 @@ import TenderDeactivate from './Components/Tender/TenderDeactivate';
 import FormDeactivate from './Components/Formbuilder/FormDeactivate';
 import ContentDeactivate from './Components/Content/ContentDeactivate';
 import CategoryDeactivation from './Components/CategoryManager/CategoryDeactivation';
+import NewsList from './Components/News/NewsList';
 
 
 // سرویس‌ها و استایل
@@ -220,7 +221,7 @@ function App() {
               path="/addnews/edit"
               element={
                 <ProtectedRoute isAuthenticated={isAuthenticated} isLoadingUser={isLoadingUser} userData={userData}>
-                  <NewsSearchModal />
+                  <NewsList/>
                 </ProtectedRoute>
               }
             />

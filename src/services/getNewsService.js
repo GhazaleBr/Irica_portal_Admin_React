@@ -31,3 +31,18 @@ export const getNews = async (params = {}) => {
     throw error;
   }
 };
+
+/**
+ * غیرفعال‌سازی خبر در پنل ادمین
+ * Endpoint: POST /api/admin/news/{id}/deactivate
+ * @param {string|number} id - شناسه خبر
+ */
+export const deactivateNews = async (id) => {
+  try {
+    const response = await api.post(`/admin/news/${id}/deactivate`);
+    return response.data;
+  } catch (error) {
+    console.error(`Error deactivating news with id ${id}:`, error.config?.url, error);
+    throw error;
+  }
+};

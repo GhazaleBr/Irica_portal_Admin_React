@@ -1,8 +1,7 @@
-// tenderService.js
-import api from './api'; // مسیر فایل api تنظیم شود
+import api from './api';
 
 const tenderService = {
-  // ۱. مناقصه‌ها (Tenders)
+  // مناقصه‌ها
   createTender: async (tenderData) => {
     const response = await api.post('/admin/tenders', tenderData);
     return response.data;
@@ -13,12 +12,18 @@ const tenderService = {
     return response.data;
   },
 
+  // دریافت لیست مناقصه‌ها؛ بدون پارامتر، برای فیلتر سمت کلاینت
+  searchTenders: async () => {
+    const response = await api.get('/admin/tenders');
+    return response.data;
+  },
+
   deactivateTender: async (id) => {
     const response = await api.post(`/admin/tenders/${id}/deactivate`);
     return response.data;
   },
 
-  // ۲. دسته‌بندی‌های مناقصه (Tender Categories)
+  // دسته‌بندی‌های مناقصه
   createTenderCategory: async (categoryData) => {
     const response = await api.post(
       '/admin/tenders/categories',
@@ -42,7 +47,7 @@ const tenderService = {
     return response.data;
   },
 
-  // ۳. پیوست‌های مناقصه (Tender Attachments)
+  // پیوست‌های مناقصه
   createTenderAttachment: async (attachmentData) => {
     const response = await api.post(
       '/admin/tenders/attachments',
@@ -66,7 +71,7 @@ const tenderService = {
     return response.data;
   },
 
-  // ۴. اصلاحیه‌های مناقصه (Tender Modifications)
+  // اصلاحیه‌های مناقصه
   createTenderModification: async (modificationData) => {
     const response = await api.post(
       '/admin/tenders/modifications',
@@ -90,7 +95,7 @@ const tenderService = {
     return response.data;
   },
 
-  // ۵. پیوست‌های اصلاحیه (Modification Attachments)
+  // پیوست‌های اصلاحیه
   createModificationAttachment: async (attachmentData) => {
     const response = await api.post(
       '/admin/tenders/modification-attachments',
@@ -114,12 +119,9 @@ const tenderService = {
     return response.data;
   },
 
-  // ۶. انواع مناقصه (Tender Types)
+  // انواع مناقصه
   createTenderType: async (typeData) => {
-    const response = await api.post(
-      '/admin/tenders/types',
-      typeData
-    );
+    const response = await api.post('/admin/tenders/types', typeData);
     return response.data;
   },
 
@@ -138,7 +140,7 @@ const tenderService = {
     return response.data;
   },
 
-  // ۷. وضعیت‌های مناقصه (Tender Statuses)
+  // وضعیت‌های مناقصه
   createTenderStatus: async (statusData) => {
     const response = await api.post(
       '/admin/tenders/statuses',
@@ -162,7 +164,7 @@ const tenderService = {
     return response.data;
   },
 
-  // ۸. انواع پرداخت قیمت (Pay Price Types)
+  // انواع پرداخت قیمت
   createPayPriceType: async (payPriceTypeData) => {
     const response = await api.post(
       '/admin/tenders/pay-price-types',

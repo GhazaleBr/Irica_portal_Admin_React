@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "react-toastify";
-import { searchDirectives, deactivateDirective, getDirectiveById } from "../../services/LawsService";
+import { searchDirectives, deactivateDirective } from "../../services/LawsService";
 import "./DirectiveManageList.css";
+
+const PAGE_SIZE = 10;
 
 // لیست استان‌های ایران هماهنگ با فرم ثبت
 const IRAN_PROVINCES = [
@@ -57,113 +59,157 @@ const initialFilters = {
 
 const DirectiveManageList = () => {
   const [filters, setFilters] = useState(initialFilters);
-  const [results, setResults] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [allDirectives, setAllDirectives] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [deactivatingId, setDeactivatingId] = useState(null);
 
-  // وضعیت‌های مربوط به مودال جزئیات و مودال تایید ابطال
-  const [selectedDirective, setSelectedDirective] = useState(null);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [previewLang, setPreviewLang] = useState("fa");
-
-  const [deactivatingItem, setDeactivatingItem] = useState(null);
-  const [isDeactivating, setIsDeactivating] = useState(false);
-  const [deactivateReason, setDeactivateReason] = useState("");
+  // استیت شماره صفحه فعال (شروع از ۱)
+  const [currentPage, setCurrentPage] = useState(1);
 
   const handleFilterChange = (field, value) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
+    setCurrentPage(1); // با تغییر هر فیلتر، کاربر به صفحه اول هدایت می‌شود
   };
 
-  // فراخوانی سرویس جستجو
+  // دریافت لیست بخشنامه‌ها از سرور
   const fetchDirectives = useCallback(async () => {
     setIsLoading(true);
     try {
-      const params = {
-        keyword: filters.query.trim() || undefined,
-        number: filters.directiveNo.trim() || undefined,
-        issuingAuthority: filters.issuingAuthority.trim() || undefined,
-        province: filters.province || undefined,
-        entityStatusId: filters.entityStatusId !== "" ? Number(filters.entityStatusId) : undefined,
-        fromDate: filters.fromDate || undefined,
-        toDate: filters.toDate || undefined,
-      };
+      const response = await searchDirectives();
+      const items = Array.isArray(response)
+        ? response
+        : response?.items || response?.data || [];
 
-      const response = await searchDirectives(params);
-      const items = response?.items || response?.data?.items || response?.data || response || [];
-      const total = response?.totalCount || response?.data?.totalCount || items.length;
-
-      setResults(Array.isArray(items) ? items : []);
-      setTotalCount(total);
+      setAllDirectives(items);
     } catch (err) {
       console.error(err);
       toast.error(err?.response?.data?.message || "خطا در دریافت لیست بخشنامه‌ها.");
     } finally {
       setIsLoading(false);
     }
-  }, [filters]);
+  }, []);
 
   useEffect(() => {
     fetchDirectives();
   }, [fetchDirectives]);
 
+  // غیرفعال‌سازی با تاییدیه مرورگر
+  const handleDeactivate = async (item) => {
+    const directiveId = item?.id || item?.lawId;
+    if (!directiveId) return;
+
+    const directiveNumber = item.number || item.directiveNo || item.directiveNumber || directiveId;
+    const isConfirmed = window.confirm(
+      `آیا از غیرفعال‌سازی بخشنامه شماره «${directiveNumber}» اطمینان دارید؟`
+    );
+
+    if (!isConfirmed) return;
+
+    try {
+      setDeactivatingId(directiveId);
+
+      await deactivateDirective(directiveId);
+
+      toast.success("بخشنامه با موفقیت غیرفعال شد.");
+
+      setAllDirectives((prevList) =>
+        prevList.map((dir) => {
+          const currentId = dir?.id || dir?.lawId;
+          if (currentId === directiveId) {
+            return {
+              ...dir,
+              entityStatusId: 3,
+              deactivateAt: new Date().toISOString(),
+            };
+          }
+          return dir;
+        })
+      );
+    } catch (error) {
+      const errorMsg =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        "خطا در غیرفعال‌سازی بخشنامه. لطفاً دوباره تلاش کنید.";
+      toast.error(errorMsg);
+    } finally {
+      setDeactivatingId(null);
+    }
+  };
+
+  // فیلتر کردن کل نتایج در کلاینت
+  const filteredResults = useMemo(() => {
+    return allDirectives.filter((item) => {
+      if (filters.query.trim()) {
+        const q = filters.query.trim().toLowerCase();
+        const inTitleFa = item.titleFa?.toLowerCase().includes(q);
+        const inTitleEn = item.titleEn?.toLowerCase().includes(q);
+        const inKeywordsFa = item.keyWordsFa?.toLowerCase().includes(q);
+        const inKeywordsEn = item.keyWordsEn?.toLowerCase().includes(q);
+        const inBodyFa = item.bodyFa?.toLowerCase().includes(q);
+        if (!inTitleFa && !inTitleEn && !inKeywordsFa && !inKeywordsEn && !inBodyFa) {
+          return false;
+        }
+      }
+
+      if (filters.directiveNo.trim()) {
+        const targetNo = filters.directiveNo.trim().toLowerCase();
+        const itemNo = (item.number || item.directiveNo || "").toLowerCase();
+        if (!itemNo.includes(targetNo)) return false;
+      }
+
+      if (filters.issuingAuthority.trim()) {
+        const targetAuth = filters.issuingAuthority.trim().toLowerCase();
+        const itemAuth = (item.issuingAuthority || "").toLowerCase();
+        if (!itemAuth.includes(targetAuth)) return false;
+      }
+
+      if (filters.province) {
+        const provFa = item.province?.nameFa || item.province;
+        if (provFa !== filters.province) return false;
+      }
+
+      if (filters.entityStatusId !== "") {
+        if (Number(item.entityStatusId) !== Number(filters.entityStatusId)) {
+          return false;
+        }
+      }
+
+      const itemDate = item.significationDate || item.approvalDate;
+      if (filters.fromDate && itemDate && itemDate < filters.fromDate) {
+        return false;
+      }
+      if (filters.toDate && itemDate && itemDate > filters.toDate) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [allDirectives, filters]);
+
+  // محاسبه تعداد کل صفحات
+  const totalPages = Math.ceil(filteredResults.length / PAGE_SIZE) || 1;
+
+  // برش داده‌ها متناسب با صفحه جاری (۱۰ تایی)
+  const paginatedResults = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    return filteredResults.slice(startIndex, startIndex + PAGE_SIZE);
+  }, [filteredResults, currentPage]);
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    setCurrentPage(1);
     fetchDirectives();
   };
 
   const handleResetFilters = () => {
     setFilters(initialFilters);
+    setCurrentPage(1);
   };
 
-  // باز کردن مودال مشاهده جزئیات
-  const handleViewDetails = async (item) => {
-    try {
-      const detailed = await getDirectiveById(item.id || item.lawId);
-      setSelectedDirective(detailed?.data || detailed || item);
-      setIsPreviewOpen(true);
-    } catch {
-      // در صورت بروز خطا اطلاعات موجود در جدول باز شود
-      setSelectedDirective(item);
-      setIsPreviewOpen(true);
-    }
-  };
-
-  // شروع فرایند غیرفعالسازی
-  const handlePromptDeactivate = (item) => {
-    setDeactivatingItem(item);
-    setDeactivateReason("");
-  };
-
-  // تایید نهایی ابطال / غیرفعالسازی
-  const handleConfirmDeactivate = async () => {
-    if (!deactivatingItem) return;
-
-    setIsDeactivating(true);
-    try {
-      const targetId = deactivatingItem.id || deactivatingItem.lawId;
-      const payload = {
-        lawId: targetId,
-        deactivateAt: new Date().toISOString(),
-        entityStatusId: 3, // ابطال / غیرفعال
-        reason: deactivateReason.trim() || "ابطال توسط کاربر سامانه",
-      };
-
-      await deactivateDirective(payload);
-      toast.success(`بخشنامه شماره «${deactivatingItem.number || deactivatingItem.directiveNo}» با موفقیت غیرفعال شد.`);
-
-      // بروزرسانی وضعیت در استیت محلی جهت حفظ کش و سرعت
-      setResults((prev) =>
-        prev.map((row) =>
-          (row.id || row.lawId) === targetId ? { ...row, entityStatusId: 3, deactivateAt: payload.deactivateAt } : row
-        )
-      );
-
-      setDeactivatingItem(null);
-    } catch (err) {
-      console.error(err);
-      toast.error(err?.response?.data?.message || "خطا در غیرفعالسازی بخشنامه.");
-    } finally {
-      setIsDeactivating(false);
+  const handlePageChange = (newPage) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setCurrentPage(newPage);
+      window.scrollTo({ top: 300, behavior: "smooth" });
     }
   };
 
@@ -175,10 +221,10 @@ const DirectiveManageList = () => {
           <div>
             <h1 className="directive-title">جستجو و مدیریت وضعیت بخشنامه‌ها</h1>
             <p className="directive-subtitle">
-              فیلتر، بازبینی مستندات، پیوست‌ها و ابطال/غیرفعالسازی بخشنامه‌های صادر شده
+              فیلتر، بازبینی و ابطال/غیرفعالسازی بخشنامه‌های صادر شده
             </p>
           </div>
-          <span className="directive-badge">مجموع نتایج: {totalCount}</span>
+          <span className="directive-badge">مجموع نتایج: {filteredResults.length}</span>
         </div>
 
         {/* فرم فیلترها و جستجو */}
@@ -279,7 +325,7 @@ const DirectiveManageList = () => {
               پاک کردن فیلترها
             </button>
             <button type="submit" className="btn-submit" disabled={isLoading}>
-              {isLoading ? "در حال جستجو..." : "اعمال فیلتر و جستجو"}
+              {isLoading ? "در حال دریافت..." : "اعمال فیلتر و جستجو"}
             </button>
           </div>
         </form>
@@ -288,236 +334,123 @@ const DirectiveManageList = () => {
         <div className="results-wrapper">
           {isLoading ? (
             <div className="loading-state">در حال فراخوانی اطلاعات از سرور...</div>
-          ) : results.length === 0 ? (
+          ) : paginatedResults.length === 0 ? (
             <div className="empty-state">هیچ بخشنامه‌ای با مشخصات درخواستی یافت نشد.</div>
           ) : (
-            <div className="table-responsive">
-              <table className="directives-table">
-                <thead>
-                  <tr>
-                    <th>شماره</th>
-                    <th>عنوان بخشنامه</th>
-                    <th>مرجع صادرکننده</th>
-                    <th>استان</th>
-                    <th>تاریخ ابلاغ</th>
-                    <th>وضعیت</th>
-                    <th style={{ textAlign: "center" }}>عملیات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((item) => {
-                    const st = STATUS_MAP[item.entityStatusId] || { label: "نامشخص", colorClass: "" };
-                    const isRevoked = item.entityStatusId === 3;
+            <>
+              <div className="table-responsive">
+                <table className="directives-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: "50px", textAlign: "center" }}>ردیف</th>
+                      <th>شماره</th>
+                      <th>عنوان بخشنامه</th>
+                      <th>مرجع صادرکننده</th>
+                      <th>استان</th>
+                      <th>تاریخ ابلاغ</th>
+                      <th>وضعیت</th>
+                      <th style={{ textAlign: "center" }}>عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedResults.map((item, index) => {
+                      const rowId = item.id || item.lawId || index;
+                      const rowIndex = (currentPage - 1) * PAGE_SIZE + index + 1;
+                      const isRowBusy = deactivatingId === (item.id || item.lawId);
+                      const st = STATUS_MAP[item.entityStatusId] || {
+                        label: item.entityStatus?.titleFa || "نامشخص",
+                        colorClass: "",
+                      };
+                      const isActive = Number(item.entityStatusId) === 1 && !item.deactivateAt;
+                      const isRevoked = Number(item.entityStatusId) === 3 || !!item.deactivateAt;
+                      const provinceTitle = item.province?.nameFa || item.province || "سراسری";
 
-                    return (
-                      <tr key={item.id || item.lawId} className={isRevoked ? "row-revoked" : ""}>
-                        <td dir="ltr" className="mono-text">{item.number || item.directiveNo || "---"}</td>
-                        <td className="bold-text">{item.titleFa || item.titleEn}</td>
-                        <td>{item.issuingAuthority || "---"}</td>
-                        <td>{item.province || "سراسری"}</td>
-                        <td dir="ltr">{item.significationDate || item.approvalDate || "---"}</td>
-                        <td>
-                          <span className={`status-pill ${st.colorClass}`}>{st.label}</span>
-                        </td>
-                        <td className="table-actions">
-                          <button
-                            type="button"
-                            className="btn-action-view"
-                            title="مشاهده کامل"
-                            onClick={() => handleViewDetails(item)}
-                          >
-                            مشاهده
-                          </button>
-                          {!isRevoked ? (
-                            <button
-                              type="button"
-                              className="btn-action-deactivate"
-                              title="ابطال یا غیرفعالسازی"
-                              onClick={() => handlePromptDeactivate(item)}
-                            >
-                              غیرفعالسازی
-                            </button>
-                          ) : (
-                            <span className="deactivated-hint">غیرفعال است</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                      return (
+                        <tr key={rowId} className={isRevoked ? "row-revoked" : ""}>
+                          <td style={{ textAlign: "center" }} className="mono-text">
+                            {rowIndex}
+                          </td>
+                          <td dir="ltr" className="mono-text">
+                            {item.number || "---"}
+                          </td>
+                          <td className="bold-text">{item.titleFa || item.titleEn || "بدون عنوان"}</td>
+                          <td>{item.issuingAuthority || "---"}</td>
+                          <td>{provinceTitle}</td>
+                          <td dir="ltr">{item.significationDate || item.approvalDate || "---"}</td>
+                          <td>
+                            <span className={`status-pill ${st.colorClass}`}>{st.label}</span>
+                          </td>
+                          <td className="table-actions" style={{ textAlign: "center" }}>
+                            {isActive ? (
+                              <button
+                                type="button"
+                                className="btn-action-deactivate"
+                                title="ابطال یا غیرفعالسازی"
+                                disabled={isRowBusy}
+                                onClick={() => handleDeactivate(item)}
+                              >
+                                {isRowBusy ? "در حال غیرفعال‌سازی..." : "غیرفعالسازی"}
+                              </button>
+                            ) : (
+                              <span className="deactivated-hint">
+                                {isRevoked ? "غیرفعال شده" : "غیرقابل ابطال"}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* بخش صفحه‌بندی (Pagination) */}
+              {totalPages > 1 && (
+                <div className="pagination-bar">
+                  <div className="pagination-info">
+                    نمایش ردیف {(currentPage - 1) * PAGE_SIZE + 1} تا{" "}
+                    {Math.min(currentPage * PAGE_SIZE, filteredResults.length)} از مجموع{" "}
+                    {filteredResults.length} بخشنامه
+                  </div>
+
+                  <div className="pagination-controls">
+                    <button
+                      type="button"
+                      className="pagination-btn"
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1}
+                    >
+                      قبلی
+                    </button>
+
+                    <div className="pagination-pages">
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          className={`pagination-page-btn ${pageNum === currentPage ? "active" : ""}`}
+                          onClick={() => handlePageChange(pageNum)}
+                        >
+                          {pageNum}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="pagination-btn"
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                    >
+                      بعدی
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
-
-      {/* مودال مشاهده جزئیات */}
-      {isPreviewOpen && selectedDirective && (
-        <div className="modal-overlay" onClick={() => setIsPreviewOpen(false)}>
-          <div className="preview-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="preview-modal-header">
-              <h3>جزئیات بخشنامه</h3>
-              <div className="preview-header-controls">
-                <div className="lang-switcher">
-                  <button
-                    type="button"
-                    className={`lang-btn ${previewLang === "fa" ? "active" : ""}`}
-                    onClick={() => setPreviewLang("fa")}
-                  >
-                    فارسی
-                  </button>
-                  <button
-                    type="button"
-                    className={`lang-btn ${previewLang === "en" ? "active" : ""}`}
-                    onClick={() => setPreviewLang("en")}
-                  >
-                    EN
-                  </button>
-                </div>
-                <button type="button" className="btn-modal-close" onClick={() => setIsPreviewOpen(false)}>
-                  ×
-                </button>
-              </div>
-            </div>
-
-            <div className="preview-modal-body">
-              <div className="preview-meta-bar">
-                <div className="preview-meta-item">
-                  شماره: <span>{selectedDirective.number || selectedDirective.directiveNo || "---"}</span>
-                </div>
-                <div className="preview-meta-item">
-                  مرجع صادرکننده: <span>{selectedDirective.issuingAuthority || "---"}</span>
-                </div>
-                <div className="preview-meta-item">
-                  استان: <span>{selectedDirective.province || "سراسری"}</span>
-                </div>
-                <div className="preview-meta-item">
-                  وضعیت:{" "}
-                  <span>
-                    {(STATUS_MAP[selectedDirective.entityStatusId] || {}).label || selectedDirective.entityStatusId}
-                  </span>
-                </div>
-                <div className="preview-meta-item">
-                  تاریخ تصویب: <span>{selectedDirective.approvalDate || "---"}</span>
-                </div>
-                <div className="preview-meta-item">
-                  تاریخ ابلاغ: <span>{selectedDirective.significationDate || "---"}</span>
-                </div>
-              </div>
-
-              {previewLang === "fa" ? (
-                <>
-                  <h2 className="preview-main-title">{selectedDirective.titleFa || "فاقد عنوان فارسی"}</h2>
-                  {selectedDirective.summaryFa && (
-                    <>
-                      <div className="preview-section-title">خلاصه بخشنامه</div>
-                      <div className="preview-summary-box">{selectedDirective.summaryFa}</div>
-                    </>
-                  )}
-                  <div className="preview-section-title">متن مصوبه</div>
-                  <div className="preview-body-content">
-                    {selectedDirective.bodyFa || <span className="preview-empty-notice">متنی ثبت نشده است.</span>}
-                  </div>
-                </>
-              ) : (
-                <div dir="ltr" style={{ textAlign: "left" }}>
-                  <h2 className="preview-main-title">{selectedDirective.titleEn || "No English Title"}</h2>
-                  {selectedDirective.summaryEn && (
-                    <>
-                      <div className="preview-section-title">SUMMARY</div>
-                      <div className="preview-summary-box ltr">{selectedDirective.summaryEn}</div>
-                    </>
-                  )}
-                  <div className="preview-section-title">BODY</div>
-                  <div className="preview-body-content">
-                    {selectedDirective.bodyEn || <span className="preview-empty-notice">No body content.</span>}
-                  </div>
-                </div>
-              )}
-
-              {/* نمایش پیوست‌ها */}
-              {selectedDirective.attachments && selectedDirective.attachments.length > 0 && (
-                <>
-                  <div className="preview-section-title">پیوست‌های بخشنامه</div>
-                  <div className="preview-attachments-list">
-                    {selectedDirective.attachments.map((att, idx) => (
-                      <div key={att.fileId || att.id || idx} className="preview-attachment-card">
-                        <div className="attachment-ext">{att.extension || "FILE"}</div>
-                        <div className="attachment-info">
-                          <div className="attachment-name">{att.titleFa || att.name || "فایل ضمیمه"}</div>
-                          {att.url && (
-                            <a href={att.url} target="_blank" rel="noreferrer" className="attachment-download-link">
-                              دانلود فایل
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="preview-modal-footer">
-              <button type="button" className="btn-submit" onClick={() => setIsPreviewOpen(false)}>
-                بستن
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* مودال تایید غیرفعالسازی / ابطال */}
-      {deactivatingItem && (
-        <div className="modal-overlay" onClick={() => !isDeactivating && setDeactivatingItem(null)}>
-          <div className="deactivate-confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="deactivate-modal-header">
-              <h3>تایید ابطال و غیرفعالسازی بخشنامه</h3>
-            </div>
-            <div className="deactivate-modal-body">
-              <p>
-                آیا از غیرفعالسازی بخشنامه با شماره{" "}
-                <strong>«{deactivatingItem.number || deactivatingItem.directiveNo}»</strong> با عنوان:
-              </p>
-              <div className="highlighted-directive-name">{deactivatingItem.titleFa || deactivatingItem.titleEn}</div>
-              <p className="danger-text">
-                با اعمال این تغییر، وضعیت بخشنامه به حالت <strong>«ابطال / منسوخ شده»</strong> تغییر یافته و تاریخ
-                غیرفعالسازی ثبت می‌گردد.
-              </p>
-
-              <div className="form-group" style={{ marginTop: "16px" }}>
-                <label className="field-label">علت ابطال / شماره بخشنامه لغوکننده (اختیاری):</label>
-                <textarea
-                  className="form-textarea"
-                  rows={3}
-                  placeholder="دلیل لغو یا ابطال را وارد کنید..."
-                  value={deactivateReason}
-                  onChange={(e) => setDeactivateReason(e.target.value)}
-                  disabled={isDeactivating}
-                />
-              </div>
-            </div>
-            <div className="deactivate-modal-footer">
-              <button
-                type="button"
-                className="btn-clear"
-                onClick={() => setDeactivatingItem(null)}
-                disabled={isDeactivating}
-              >
-                انصراف
-              </button>
-              <button
-                type="button"
-                className="btn-danger-confirm"
-                onClick={handleConfirmDeconfirm}
-                disabled={isDeactivating}
-              >
-                {isDeactivating ? "در حال غیرفعالسازی..." : "تایید و ابطال بخشنامه"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

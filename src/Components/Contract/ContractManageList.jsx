@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { contractService } from "../../services/ContractService";
 import "./ContractAddForm.css";
@@ -21,6 +21,8 @@ const EMPTY_FILTERS = {
   toDate: "",
 };
 
+const PAGE_SIZE = 10;
+
 const getContractId = (item) => item.contractId ?? item.id;
 
 const getErrorMessage = (error, fallback) =>
@@ -36,64 +38,62 @@ const normalizeResults = (response) => {
     : body?.items ?? body?.results ?? [];
 
   if (!Array.isArray(items)) {
-    throw new Error("ساختار پاسخ جستجوی قراردادها نامعتبر است.");
+    throw new Error("ساختار پاسخ دریافتی قراردادها نامعتبر است.");
   }
 
-  return {
-    items,
-    totalCount: Array.isArray(body)
-      ? body.length
-      : body?.totalCount ?? items.length,
-  };
+  return items;
 };
 
 const ContractManageList = () => {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [results, setResults] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
+  const [allContracts, setAllContracts] = useState([]);
+  const [filteredContracts, setFilteredContracts] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedContract, setSelectedContract] = useState(null);
   const [isDeactivating, setIsDeactivating] = useState(false);
   const [deactivatedIds, setDeactivatedIds] = useState(() => new Set());
 
-  // پاسخ جستجوی قدیمی نباید نتایج جستجوی جدیدتر را بازنویسی کند.
   const searchRequestId = useRef(0);
-  const lastSearchFilters = useRef(null);
+
+  // ۱. واکشی لیست کامل قراردادها از API
+  const fetchAllContracts = async () => {
+    const requestId = ++searchRequestId.current;
+    setIsLoading(true);
+
+    try {
+      if (typeof contractService.getContracts !== "function") {
+        throw new Error("متد getContracts در ContractService تعریف نشده است.");
+      }
+
+      const response = await contractService.getContracts();
+      if (requestId !== searchRequestId.current) return;
+
+      const items = normalizeResults(response);
+      setAllContracts(items);
+      setFilteredContracts(items);
+      setCurrentPage(1);
+    } catch (error) {
+      if (requestId !== searchRequestId.current) return;
+      setAllContracts([]);
+      setFilteredContracts([]);
+      toast.error(getErrorMessage(error, "دریافت فهرست قراردادها انجام نشد."));
+    } finally {
+      if (requestId === searchRequestId.current) {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    fetchAllContracts();
+  }, []);
 
   const updateFilter = (name, value) => {
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
-  const runSearch = async (searchFilters) => {
-    const requestId = ++searchRequestId.current;
-    setIsSearching(true);
-    setHasSearched(true);
-
-    try {
-      if (typeof contractService.searchContracts !== "function") {
-        throw new Error("متد searchContracts در ContractService تعریف نشده است.");
-      }
-
-      const response = await contractService.searchContracts(searchFilters);
-      if (requestId !== searchRequestId.current) return;
-
-      const { items, totalCount: count } = normalizeResults(response);
-      setResults(items);
-      setTotalCount(count);
-      lastSearchFilters.current = searchFilters;
-    } catch (error) {
-      if (requestId !== searchRequestId.current) return;
-      setResults([]);
-      setTotalCount(0);
-      toast.error(getErrorMessage(error, "جستجوی قراردادها انجام نشد."));
-    } finally {
-      if (requestId === searchRequestId.current) {
-        setIsSearching(false);
-      }
-    }
-  };
-
+  // ۲. فیلتر سمت کلاینت (حالت سوم)
   const handleSearch = (event) => {
     event.preventDefault();
 
@@ -102,35 +102,74 @@ const ContractManageList = () => {
       return;
     }
 
-    runSearch({
-      title: filters.title.trim(),
-      companyName: filters.companyName.trim(),
-      trackingCode: filters.trackingCode.trim(),
-      contractStatusId:
-        filters.contractStatusId === ""
-          ? undefined
-          : Number(filters.contractStatusId),
-      fromDate: filters.fromDate || undefined,
-      toDate: filters.toDate || undefined,
+    const titleQuery = filters.title.trim().toLowerCase();
+    const companyQuery = filters.companyName.trim().toLowerCase();
+    const trackingQuery = filters.trackingCode.trim().toLowerCase();
+    const statusQuery = filters.contractStatusId
+      ? Number(filters.contractStatusId)
+      : null;
+
+    const filtered = allContracts.filter((item) => {
+      const title = (
+        item.titleFa ||
+        item.titleEn ||
+        item.title ||
+        item.contractTitle ||
+        ""
+      ).toLowerCase();
+
+      const company = (
+        item.companyNameFa ||
+        item.companyFa ||
+        item.companyNameEn ||
+        item.companyName ||
+        item.partyName ||
+        ""
+      ).toLowerCase();
+
+      const code = String(
+        item.trackingCode ||
+        item.code ||
+        item.contractCode ||
+        item.trackingNumber ||
+        ""
+      ).toLowerCase();
+
+      const statusId = Number(
+        item.contractStatusId ?? item.statusId ?? item.status
+      );
+
+      const startDate = item.startDate || item.fromDate || "";
+      const endDate = item.endDate || item.toDate || "";
+
+      if (titleQuery && !title.includes(titleQuery)) return false;
+      if (companyQuery && !company.includes(companyQuery)) return false;
+      if (trackingQuery && !code.includes(trackingQuery)) return false;
+      if (statusQuery !== null && statusId !== statusQuery) return false;
+      if (filters.fromDate && startDate && startDate < filters.fromDate) return false;
+      if (filters.toDate && endDate && endDate > filters.toDate) return false;
+
+      return true;
     });
+
+    setFilteredContracts(filtered);
+    setCurrentPage(1);
   };
 
+  // ۳. پاک‌سازی فرم جستجو
   const handleClear = () => {
-    ++searchRequestId.current;
     setFilters(EMPTY_FILTERS);
-    setResults([]);
-    setTotalCount(0);
-    setHasSearched(false);
-    setIsSearching(false);
-    lastSearchFilters.current = null;
+    setFilteredContracts(allContracts);
+    setCurrentPage(1);
   };
 
+  // ۴. غیرفعال‌سازی از طریق POST /api/admin/contracts/{id}/deactivate
   const handleDeactivate = async () => {
     if (!selectedContract || isDeactivating) return;
 
     const contractId = getContractId(selectedContract);
     if (contractId == null) {
-      toast.error("شناسه قرارداد در پاسخ سرور موجود نیست.");
+      toast.error("شناسه قرارداد در داده‌های دریافتی موجود نیست.");
       return;
     }
 
@@ -141,22 +180,34 @@ const ContractManageList = () => {
         throw new Error("متد deactivateContract در ContractService تعریف نشده است.");
       }
 
-      await contractService.deactivateContract({
-        contractId,
-        deactivateAt: new Date().toISOString(),
-      });
+      // فراخوانی متد فقط با شناسه قرارداد بدون بدنه
+      await contractService.deactivateContract(contractId);
 
       setDeactivatedIds((prev) => new Set(prev).add(String(contractId)));
       setSelectedContract(null);
       toast.success("قرارداد با موفقیت غیرفعال شد.");
 
-      if (lastSearchFilters.current) {
-        await runSearch(lastSearchFilters.current);
-      }
+      // تازه‌سازی لیست از سرور
+      await fetchAllContracts();
     } catch (error) {
       toast.error(getErrorMessage(error, "غیرفعالسازی قرارداد انجام نشد."));
     } finally {
       setIsDeactivating(false);
+    }
+  };
+
+  // ۵. محاسبات صفحه‌بندی
+  const totalItems = filteredContracts.length;
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE) || 1;
+
+  const currentTableData = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    return filteredContracts.slice(startIndex, startIndex + PAGE_SIZE);
+  }, [filteredContracts, currentPage]);
+
+  const handlePageChange = (page) => {
+    if (page >= 1 && page <= totalPages) {
+      setCurrentPage(page);
     }
   };
 
@@ -165,14 +216,15 @@ const ContractManageList = () => {
       <div className="contract-card">
         <header className="contract-header">
           <div>
-            <h1 className="contract-title">جستجو و غیرفعالسازی قراردادها</h1>
+            <h1 className="contract-title">جستجو و مدیریت قراردادها</h1>
             <p className="contract-subtitle">
-              قرارداد موردنظر را جستجو و پس از بررسی غیرفعال کنید.
+              فیلترهای موردنظر را وارد و لیست قراردادها را بررسی نمایید.
             </p>
           </div>
           <span className="contract-badge">امور قراردادها</span>
         </header>
 
+        {/* فرم جستجو */}
         <form className="contract-form" onSubmit={handleSearch}>
           <div className="form-grid-2">
             <div className="form-group">
@@ -245,7 +297,7 @@ const ContractManageList = () => {
           <div className="form-grid-2">
             <div className="form-group">
               <label className="field-label" htmlFor="contract-search-from">
-                از تاریخ شروع
+                از تاریخ
               </label>
               <input
                 id="contract-search-from"
@@ -260,7 +312,7 @@ const ContractManageList = () => {
 
             <div className="form-group">
               <label className="field-label" htmlFor="contract-search-to">
-                تا تاریخ شروع
+                تا تاریخ
               </label>
               <input
                 id="contract-search-to"
@@ -277,107 +329,184 @@ const ContractManageList = () => {
               type="button"
               className="btn-clear"
               onClick={handleClear}
-              disabled={isDeactivating}
+              disabled={isLoading || isDeactivating}
             >
               پاک‌سازی
             </button>
             <button
               type="submit"
               className="btn-submit"
-              disabled={isSearching || isDeactivating}
+              disabled={isLoading || isDeactivating}
             >
-              {isSearching ? "در حال جستجو..." : "جستجو"}
+              {isLoading ? "در حال دریافت..." : "جستجو"}
             </button>
           </div>
         </form>
 
+        {/* جدول نتایج */}
         <section className="contract-manage-results" aria-live="polite">
-          {hasSearched && (
-            <h2 className="contract-manage-heading">
-              نتایج جستجو ({totalCount})
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "1rem",
+            }}
+          >
+            <h2 className="contract-manage-heading" style={{ margin: 0 }}>
+              فهرست قراردادها ({totalItems})
             </h2>
-          )}
+            {totalPages > 1 && (
+              <span style={{ fontSize: "0.875rem", color: "#666" }}>
+                صفحه {currentPage} از {totalPages}
+              </span>
+            )}
+          </div>
 
-          {isSearching ? (
-            <p className="contract-manage-message">در حال دریافت قراردادها...</p>
-          ) : hasSearched && results.length === 0 ? (
+          {isLoading ? (
+            <p className="contract-manage-message">در حال بارگذاری قراردادها...</p>
+          ) : totalItems === 0 ? (
             <p className="contract-manage-message">قراردادی یافت نشد.</p>
-          ) : results.length > 0 ? (
-            <div className="contract-manage-table-wrap">
-              <table className="contract-manage-table">
-                <thead>
-                  <tr>
-                    <th>عنوان</th>
-                    <th>طرف قرارداد</th>
-                    <th>کد پیگیری</th>
-                    <th>تاریخ شروع</th>
-                    <th>مبلغ (ریال)</th>
-                    <th>وضعیت</th>
-                    <th>عملیات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((item, index) => {
-                    const id = getContractId(item);
-                    const inactive =
-                      item.isActive === false ||
-                      item.isDeactivated === true ||
-                      (id != null && deactivatedIds.has(String(id)));
-                    const status = CONTRACT_STATUSES.find(
-                      (entry) =>
-                        entry.id === Number(item.contractStatusId)
-                    );
+          ) : (
+            <>
+              <div className="contract-manage-table-wrap">
+                <table className="contract-manage-table">
+                  <thead>
+                    <tr>
+                      <th>عنوان</th>
+                      <th>وضعیت قرارداد</th>
+                      <th>کد پیگیری</th>
+                      <th>از تاریخ</th>
+                      <th>تا تاریخ</th>
+                      <th>عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentTableData.map((item, index) => {
+                      const id = getContractId(item);
+                      const inactive =
+                        item.isActive === false ||
+                        item.isDeactivated === true ||
+                        (id != null && deactivatedIds.has(String(id)));
+                      const status = CONTRACT_STATUSES.find(
+                        (entry) =>
+                          entry.id ===
+                          Number(item.contractStatusId ?? item.statusId ?? item.status)
+                      );
 
-                    return (
-                      <tr key={id ?? `contract-${index}`}>
-                        <td>{item.titleFa || item.titleEn || "—"}</td>
-                        <td>
-                          {item.companyNameFa ||
-                            item.companyFa ||
-                            item.companyNameEn ||
-                            "—"}
-                        </td>
-                        <td dir="ltr">{item.trackingCode || "—"}</td>
-                        <td dir="ltr">{item.startDate || "—"}</td>
-                        <td dir="ltr">
-                          {item.amount != null
-                            ? Number(item.amount).toLocaleString("fa-IR")
-                            : "—"}
-                        </td>
-                        <td>
-                          {inactive ? (
-                            <span className="contract-manage-inactive">
-                              غیرفعال
-                            </span>
-                          ) : (
-                            status?.label || "نامشخص"
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="contract-manage-deactivate"
-                            onClick={() => setSelectedContract(item)}
-                            disabled={
-                              inactive ||
-                              id == null ||
-                              isDeactivating ||
-                              isSearching
-                            }
-                          >
-                            غیرفعالسازی
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
+                      return (
+                        <tr key={id ?? `contract-${index}`}>
+                          <td>
+                            {item.titleFa ||
+                              item.titleEn ||
+                              item.title ||
+                              item.contractTitle ||
+                              "—"}
+                          </td>
+                          <td>
+                            {inactive ? (
+                              <span className="contract-manage-inactive">
+                                غیرفعال
+                              </span>
+                            ) : (
+                              status?.label || "نامشخص"
+                            )}
+                          </td>
+                          <td dir="ltr">
+                            {item.trackingCode ||
+                              item.code ||
+                              item.contractCode ||
+                              item.trackingNumber ||
+                              "—"}
+                          </td>
+                          <td dir="ltr">
+                            {item.startDate || item.fromDate || "—"}
+                          </td>
+                          <td dir="ltr">
+                            {item.endDate || item.toDate || "—"}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="contract-manage-deactivate"
+                              onClick={() => setSelectedContract(item)}
+                              disabled={
+                                inactive ||
+                                id == null ||
+                                isDeactivating ||
+                                isLoading
+                              }
+                            >
+                              غیرفعالسازی
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* کنترل صفحه‌بندی */}
+              {totalPages > 1 && (
+                <div
+                  className="pagination-container"
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    gap: "8px",
+                    marginTop: "1.25rem",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn-clear"
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    style={{ padding: "6px 12px" }}
+                  >
+                    قبلی
+                  </button>
+
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                    (pageNum) => (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => handlePageChange(pageNum)}
+                        style={{
+                          padding: "6px 12px",
+                          borderRadius: "4px",
+                          border: "1px solid #ccc",
+                          backgroundColor:
+                            currentPage === pageNum ? "#1976d2" : "#fff",
+                          color: currentPage === pageNum ? "#fff" : "#333",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {pageNum}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className="btn-clear"
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    style={{ padding: "6px 12px" }}
+                  >
+                    بعدی
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </section>
       </div>
 
+      {/* مدال تایید غیرفعالسازی */}
       {selectedContract && (
         <div className="modal-overlay">
           <div
@@ -390,7 +519,11 @@ const ContractManageList = () => {
             <h2 id="contract-deactivate-title">تأیید غیرفعالسازی</h2>
             <p id="contract-deactivate-description">
               آیا از غیرفعالسازی قرارداد «
-              {selectedContract.titleFa || selectedContract.titleEn || "بدون عنوان"}
+              {selectedContract.titleFa ||
+                selectedContract.titleEn ||
+                selectedContract.title ||
+                selectedContract.contractTitle ||
+                "بدون عنوان"}
               » اطمینان دارید؟
             </p>
             <div className="contract-manage-dialog-actions">
