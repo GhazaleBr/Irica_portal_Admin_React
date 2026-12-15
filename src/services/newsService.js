@@ -44,7 +44,7 @@ export const assignGalleryImage = async (payload) => {
 
 // ۵. جستجو یا واکشی لیست اخبار جهت پیوند اخبار مرتبط
 export const getNewsList = async (params = {}) => {
-  const response = await getapi.get('/news/', {
+  const response = await getapi.get('/admin/news', {
     ...getAuthHeaders(),
     params,
   });

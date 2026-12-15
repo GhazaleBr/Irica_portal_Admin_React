@@ -2,6 +2,11 @@ import api from './api'; // مسیر فایل api تنظیم شود
 
 const categoryService = {
   // ۱. دسته‌بندی‌ها (Categories)
+  getCategories: async () => {
+    const response = await api.get('/admin/categories');
+    return response.data;
+  },
+
   createCategory: async (categoryData) => {
     const response = await api.post('/admin/categories', categoryData);
     return response.data;

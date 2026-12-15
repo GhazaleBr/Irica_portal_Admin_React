@@ -34,10 +34,14 @@ function NewsSearchModal({ show, onHide, onSelectNews }) {
     try {
       if (typeof getNewsList === "function") {
         const response = await getNewsList({ search: query, searchField: filterType });
-        const items = response?.items || response?.data || response || [];
+        const items =
+          (Array.isArray(response) && response) ||
+          (Array.isArray(response?.items) && response.items) ||
+          (Array.isArray(response?.data) && response.data) ||
+          (Array.isArray(response?.data?.items) && response.data.items) ||
+          [];
         setResults(items);
       } else {
-        // دیتای تستی در صورت عدم دسترسی به سرویس
         const mockData = [
           { id: 1, titleFa: "آخرین اخبار گمرک و ترخیص کالا", author: "علی رضایی" },
           { id: 2, titleFa: "بخشنامه‌های جدید EPL", author: "محمد باقری" },
@@ -107,7 +111,7 @@ function NewsSearchModal({ show, onHide, onSelectNews }) {
           {!loading &&
             results.map((news) => (
               <button
-                key={news.id}
+                key={news.id ?? news.newsId}
                 type="button"
                 className="nsm-item"
                 onClick={() => {
@@ -140,6 +144,9 @@ const AddNewsForm = () => {
 
   const imagePreviewRef = useRef(null);
   const galleryPreviewUrlsRef = useRef([]);
+
+  // رفرنس برای جلوگیری از تداخل درخواست‌های همزمان در جستجوی لایو اخبار مرتبط
+  const relatedSearchRequestRef = useRef(0);
 
   // وضعیت زبان انتخابی برای هر بخش فرم (fa یا en)
   const [activeLang, setActiveLang] = useState({
@@ -272,10 +279,13 @@ const AddNewsForm = () => {
     }
   };
 
+  // کمکی برای دریافت نام مناسب خبر از ریسپانس‌های مختلف API
+  const getNewsTitle = (item) => {
+    return item?.titleFa || item?.title || item?.name || "بدون عنوان";
+  };
+
   // انتخاب خبر از پاپ‌آپ جستجوی ویرایش جهت بارگذاری در فرم
   const handleSelectNewsForEdit = (newsItem) => {
-    console.log("خبر انتخاب شده برای ویرایش:", newsItem);
-    // پر کردن فرم با اطلاعات خبر انتخابی (می‌توانید فیلدها را بر اساس ساختار پاسخ API مپ کنید)
     setFormData((prev) => ({
       ...prev,
       titleFa: newsItem.titleFa || newsItem.title || "",
@@ -291,46 +301,90 @@ const AddNewsForm = () => {
     toast.success("اطلاعات خبر برای ویرایش بارگذاری شد.");
   };
 
+  // جستجوی اخبار مرتبط متصل به API getNewsList
   const handleSearchRelatedNews = async (e) => {
     const query = e.target.value;
     setRelatedNewsQuery(query);
 
-    if (!query.trim() || query.length < 2) {
+    if (!query.trim() || query.trim().length < 2) {
+      relatedSearchRequestRef.current += 1;
       setRelatedSearchResults([]);
+      setIsSearchingNews(false);
       return;
     }
 
+    const currentRequestId = ++relatedSearchRequestRef.current;
+    setIsSearchingNews(true);
+
     try {
-      setIsSearchingNews(true);
-      if (typeof getNewsList === "function") {
-        const response = await getNewsList({ search: query, pageSize: 5 });
-        const items = response?.items || response?.data || response || [];
-        setRelatedSearchResults(items);
-      } else {
-        setRelatedSearchResults([
-          { id: 101, title: `خبر مرتبط: ${query} در گمرک`, publishDate: "1403/07/20" },
-          { id: 102, title: `دستورالعمل جامع مرتبط با ${query}`, publishDate: "1403/07/18" },
-        ]);
-      }
+      const response = await getNewsList({
+        search: query.trim(),
+        pageSize: 5,
+      });
+
+      // بررسی اینکه آیا کاربر کلمه جدیدی تایپ کرده است یا نه (جلوگیری از race condition)
+      if (currentRequestId !== relatedSearchRequestRef.current) return;
+
+      const items =
+        (Array.isArray(response) && response) ||
+        (Array.isArray(response?.items) && response.items) ||
+        (Array.isArray(response?.data) && response.data) ||
+        (Array.isArray(response?.data?.items) && response.data.items) ||
+        [];
+
+      // فیلتر کردن اخباری که قبلاً انتخاب شده‌اند
+      const selectedIds = new Set(
+        selectedRelatedNews.map((item) => String(item.id ?? item.newsId))
+      );
+      const filtered = items.filter(
+        (item) => !selectedIds.has(String(item.id ?? item.newsId))
+      );
+
+      setRelatedSearchResults(filtered);
     } catch (err) {
+      if (currentRequestId !== relatedSearchRequestRef.current) return;
       console.error("خطا در واکشی اخبار جهت ارتباط:", err);
+      toast.error("خطا در دریافت لیست اخبار مرتبط از سرور");
+      setRelatedSearchResults([]);
     } finally {
-      setIsSearchingNews(false);
+      if (currentRequestId === relatedSearchRequestRef.current) {
+        setIsSearchingNews(false);
+      }
     }
   };
 
   const handleSelectRelatedNews = (newsItem) => {
-    if (selectedRelatedNews.some((item) => item.id === newsItem.id)) {
+    const newsId = newsItem.id ?? newsItem.newsId;
+
+    if (!newsId) {
+      toast.error("شناسه معتبری برای این خبر یافت نشد.");
+      return;
+    }
+
+    if (
+      selectedRelatedNews.some(
+        (item) => String(item.id ?? item.newsId) === String(newsId)
+      )
+    ) {
       toast.info("این خبر قبلاً به عنوان خبر مرتبط انتخاب شده است.");
       return;
     }
-    setSelectedRelatedNews((prev) => [...prev, newsItem]);
+
+    const itemToStore = {
+      ...newsItem,
+      id: newsId,
+      displayTitle: getNewsTitle(newsItem),
+    };
+
+    setSelectedRelatedNews((prev) => [...prev, itemToStore]);
     setRelatedNewsQuery("");
     setRelatedSearchResults([]);
   };
 
   const handleRemoveRelatedNews = (idToRemove) => {
-    setSelectedRelatedNews((prev) => prev.filter((item) => item.id !== idToRemove));
+    setSelectedRelatedNews((prev) =>
+      prev.filter((item) => String(item.id ?? item.newsId) !== String(idToRemove))
+    );
   };
 
   const handleImageChange = (e) => {
@@ -505,7 +559,9 @@ const AddNewsForm = () => {
         isAnimated: Boolean(formData.isAnimated),
         isFeatured: Boolean(formData.isFeatured),
         provinceId: Number(formData.provinceId) || 0,
-        deactivateAt: "2026-10-19T04:33:00.066Z"
+        deactivateAt: "2026-10-19T04:33:00.066Z",
+        // در صورت نیاز سرور به آی‌دی‌های اخبار مرتبط:
+        relatedNewsIds: selectedRelatedNews.map((n) => n.id ?? n.newsId),
       };
 
       const newsResponse = await postNews(newsPayload);
@@ -872,6 +928,7 @@ const AddNewsForm = () => {
                   )}
                 </div>
 
+                {/* بخش اتصال و جستجوی اخبار مرتبط */}
                 <div className="form-group related-news-section">
                   <label className="form-label">انتخاب و اتصال اخبار مرتبط</label>
                   <div className="related-search-box">
@@ -888,11 +945,11 @@ const AddNewsForm = () => {
                       <ul className="related-dropdown-results">
                         {relatedSearchResults.map((item) => (
                           <li
-                            key={item.id}
+                            key={item.id ?? item.newsId}
                             onClick={() => handleSelectRelatedNews(item)}
                             className="related-dropdown-item"
                           >
-                            <span className="related-item-title">{item.title || item.titleFa}</span>
+                            <span className="related-item-title">{getNewsTitle(item)}</span>
                             {item.publishDate && (
                               <span className="related-item-date">{item.publishDate}</span>
                             )}
@@ -906,19 +963,22 @@ const AddNewsForm = () => {
                     {selectedRelatedNews.length === 0 ? (
                       <p className="no-related-text">هیچ خبر مرتبطی انتخاب نشده است.</p>
                     ) : (
-                      selectedRelatedNews.map((news) => (
-                        <div key={news.id} className="selected-related-card">
-                          <span className="related-card-title">{news.title || news.titleFa}</span>
-                          <button
-                            type="button"
-                            className="related-remove-btn"
-                            onClick={() => handleRemoveRelatedNews(news.id)}
-                            title="حذف خبر مرتبط"
-                          >
-                            &times;
-                          </button>
-                        </div>
-                      ))
+                      selectedRelatedNews.map((news) => {
+                        const nId = news.id ?? news.newsId;
+                        return (
+                          <div key={nId} className="selected-related-card">
+                            <span className="related-card-title">{news.displayTitle || getNewsTitle(news)}</span>
+                            <button
+                              type="button"
+                              className="related-remove-btn"
+                              onClick={() => handleRemoveRelatedNews(nId)}
+                              title="حذف خبر مرتبط"
+                            >
+                              &times;
+                            </button>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -1050,15 +1110,6 @@ const AddNewsForm = () => {
                 </div>
 
                 <div className="action-buttons">
-                  {/* دکمه ویرایش که پاپ‌آپ جستجو را باز می‌کند 
-                  <button
-                    type="button"
-                    className="btn btn-preview"
-                    onClick={() => setIsEditSearchOpen(true)}
-                  >
-                    ویرایش
-                  </button>*/}
-
                   <button
                     type="button"
                     className="btn btn-preview"
@@ -1228,7 +1279,9 @@ const AddNewsForm = () => {
                         <h4>{previewTabLang === "fa" ? "اخبار مرتبط:" : "Related News:"}</h4>
                         <ul className="preview-related-items">
                           {selectedRelatedNews.map((rn) => (
-                            <li key={rn.id}>{rn.title || rn.titleFa}</li>
+                            <li key={rn.id ?? rn.newsId}>
+                              {rn.displayTitle || getNewsTitle(rn)}
+                            </li>
                           ))}
                         </ul>
                       </div>

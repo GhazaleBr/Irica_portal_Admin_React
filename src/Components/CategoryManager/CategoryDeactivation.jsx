@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import categoryService from "../../services/CategoryService";
 import "./CategoryManager.css";
 import "./CategoryDeactivation.css";
 
-const MODULE_ID = 13;
+const PAGE_SIZE = 10;
 
 // نرمال‌سازی کاراکترهای فارسی/عربی و ارقام برای جستجوی دقیق
 function normalizeSearch(value) {
@@ -20,8 +20,21 @@ function normalizeSearch(value) {
     .trim();
 }
 
+// استخراج آرایه از انواع مختلف پاسخ سرور (آرایه مستقیم یا آبجکت دارای data/items/result)
+function extractCategoriesArray(response) {
+  if (Array.isArray(response)) return response;
+  const candidates = [
+    response?.data,
+    response?.items,
+    response?.categories,
+    response?.result,
+  ];
+  return candidates.find(Array.isArray) ?? [];
+}
+
 // تسطیح ساختار درختی و استخراج مسیر والد
 function flattenCategories(nodes, parentTitles = []) {
+  if (!Array.isArray(nodes)) return [];
   return nodes.flatMap((node) => {
     const titleFa = node.titleFa || node.nameFa || "";
     const titleEn = node.titleEn || node.nameEn || "";
@@ -34,7 +47,7 @@ function flattenCategories(nodes, parentTitles = []) {
         titleEn,
         displayTitle,
         code: node.code || "",
-        isActive: node.isActive !== false, // پیش‌فرض فعال در صورت عدم وجود
+        isActive: node.isActive !== false,
         parentPath: parentTitles.length > 0 ? parentTitles.join(" ⬅ ") : "شاخه اصلی (Root)",
         searchableText: `${normalizeSearch(titleFa)} ${normalizeSearch(titleEn)} ${normalizeSearch(node.code)}`,
       },
@@ -45,23 +58,22 @@ function flattenCategories(nodes, parentTitles = []) {
 
 export default function CategoryDeactivation() {
   const [allCategories, setAllCategories] = useState([]);
-  const [searchResults, setSearchResults] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [hasSearched, setHasSearched] = useState(false);
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [actionPendingId, setActionPendingId] = useState(null);
 
-  // واکشی اولیه دسته‌بندی‌ها از سرور
+  // واکشی لیست دسته‌بندی‌ها از API (بدون پارامتر طبق Swagger)
   const fetchCategories = async () => {
     setLoading(true);
     try {
-      const response = await categoryService.getCategories({ moduleId: MODULE_ID });
-      const flatData = flattenCategories(response || []);
+      const response = await categoryService.getCategories();
+      const rawList = extractCategoriesArray(response);
+      const flatData = flattenCategories(rawList);
+
       setAllCategories(flatData);
-      setSearchResults(flatData);
-      setHasSearched(false);
-      setSearchTerm("");
     } catch (err) {
       console.error("خطا در فراخوانی دسته‌بندی‌ها:", err);
       toast.error("خطا در دریافت فهرست طبقه‌بندی‌ها از سرور.");
@@ -74,57 +86,56 @@ export default function CategoryDeactivation() {
     fetchCategories();
   }, []);
 
-  // اکشن اجرای جستجو با دکمه یا کلید اینتر
+  // فیلتر کردن دسته‌بندی‌ها بر اساس عبارت جستجو شده
+  const filteredCategories = useMemo(() => {
+    const normalized = normalizeSearch(appliedSearch);
+    if (!normalized) return allCategories;
+
+    return allCategories.filter((item) =>
+      item.searchableText.includes(normalized)
+    );
+  }, [allCategories, appliedSearch]);
+
+  // محاسبه رکوردهای صفحه جاری (۱۰ تا ۱۰ تا)
+  const totalPages = Math.max(1, Math.ceil(filteredCategories.length / PAGE_SIZE));
+  const paginatedCategories = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    return filteredCategories.slice(startIndex, startIndex + PAGE_SIZE);
+  }, [filteredCategories, currentPage]);
+
+  // اجرای جستجو
   const handleExecuteSearch = (e) => {
     if (e) e.preventDefault();
-
-    const normalizedTerm = normalizeSearch(searchTerm);
-
-    if (!normalizedTerm) {
-      // اگر کادر خالی بود کل داده‌ها نمایش داده شوند
-      setSearchResults(allCategories);
-      setHasSearched(false);
-      return;
-    }
-
-    const filtered = allCategories.filter((item) =>
-      item.searchableText.includes(normalizedTerm)
-    );
-
-    setSearchResults(filtered);
-    setHasSearched(true);
+    setAppliedSearch(searchTerm);
+    setCurrentPage(1); // رفتن به صفحه اول هنگام سرچ
   };
 
-  // ریست کردن فیلتر جستجو
+  // پاک کردن جستجو
   const handleClearSearch = () => {
     setSearchTerm("");
-    setSearchResults(allCategories);
-    setHasSearched(false);
+    setAppliedSearch("");
+    setCurrentPage(1);
   };
 
-  // متد ارسال درخواست غیرفعالسازی به سرور
+  // ارسال درخواست غیرفعالسازی به سرور
   const performDeactivation = async (category) => {
     setActionPendingId(category.id);
     try {
-      // ارسال متد آپدیت/غیرفعالسازی
       if (categoryService.deactivateCategory) {
         await categoryService.deactivateCategory(category.id);
       } else {
-        // فال‌بک در صورت استفاده از متد به‌روزرسانی کلی
         await categoryService.updateCategory(category.id, {
           isActive: false,
           deactivateAt: new Date().toISOString(),
         });
       }
 
-      // به‌روزرسانی لوکال وضعیت در حافظه کامپوننت
-      const updateList = (list) =>
-        list.map((item) =>
-          item.id === category.id ? { ...item, isActive: false } : item
-        );
-
-      setAllCategories((prev) => updateList(prev));
-      setSearchResults((prev) => updateList(prev));
+      // به‌روزرسانی لوکال وضعیت در استیت
+      setAllCategories((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(category.id) ? { ...item, isActive: false } : item
+        )
+      );
 
       toast.success(`طبقه‌بندی «${category.displayTitle}» با موفقیت غیرفعال شد.`);
     } catch (error) {
@@ -135,7 +146,7 @@ export default function CategoryDeactivation() {
     }
   };
 
-  // نمایش پیام تایید سفارشی با تم خردلی مشابه کامپوننت پایه
+  // باز کردن مودال/تأییدیه خردلی جهت غیرفعال‌سازی
   const triggerDeactivationConfirm = (category) => {
     toast.info(
       ({ closeToast }) => (
@@ -206,13 +217,13 @@ export default function CategoryDeactivation() {
       <div className="category-container">
         <div className="category-card">
           <div className="category-header">
-            <h2 className="category-title">جست‌وجو و غیرفعال‌سازی طبقه‌بندی</h2>
+            <h2 className="category-title">مدیریت و غیرفعال‌سازی طبقه‌بندی‌ها</h2>
             <div className="category-subtitle">
-              جستجو بر اساس عنوان فارسی، انگلیسی و کد شناسایی همراه با امکان اعمال تغییر وضعیت
+              نمایش ردیف‌ها به صورت ۱۰تایی همراه با امکان فیلتر بر اساس عنوان و کد
             </div>
           </div>
 
-          {/* نوار فرم جستجو همراه با دکمه اختصاصی */}
+          {/* نوار جستجو */}
           <form className="search-toolbar-form" onSubmit={handleExecuteSearch}>
             <div className="search-input-wrapper">
               <input
@@ -238,7 +249,7 @@ export default function CategoryDeactivation() {
               🔍 جستجو
             </button>
 
-            {hasSearched && (
+            {appliedSearch && (
               <button
                 type="button"
                 className="btn-cancel reset-action-btn"
@@ -249,79 +260,133 @@ export default function CategoryDeactivation() {
             )}
           </form>
 
-          {/* وضعیت بارگذاری یا نتایج جدول */}
+          {/* جدول اطلاعات */}
           <div className="search-results-container">
             {loading ? (
               <div className="empty-state">در حال فراخوانی داده‌ها از سرور...</div>
-            ) : searchResults.length === 0 ? (
+            ) : paginatedCategories.length === 0 ? (
               <div className="empty-state">
-                {hasSearched
-                  ? `موردی با عنوان یا کد شناسایی «${searchTerm}» پیدا نشد.`
-                  : "هیچ رکوردی برای نمایش وجود ندارد."}
+                {appliedSearch
+                  ? `موردی با عنوان یا کد شناسایی «${appliedSearch}» پیدا نشد.`
+                  : "هیچ طبقه‌بندی‌ای یافت نشد."}
               </div>
             ) : (
-              <div className="table-responsive">
-                <table className="deact-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: "30%" }}>عنوان طبقه‌بندی</th>
-                      <th style={{ width: "20%" }}>کد شناسایی</th>
-                      <th style={{ width: "25%" }}>مسیر شاخه (والد)</th>
-                      <th style={{ width: "10%", textAlign: "center" }}>وضعیت</th>
-                      <th style={{ width: "15%", textAlign: "center" }}>عملیات</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {searchResults.map((cat) => {
-                      const isRowLoading = actionPendingId === cat.id;
+              <>
+                <div className="table-responsive">
+                  <table className="deact-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: "50%" }}>عنوان طبقه‌بندی</th>
+                        <th style={{ width: "25%" }}>کد شناسایی</th>
+                        <th style={{ width: "25%", textAlign: "center" }}>عملیات</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginatedCategories.map((cat) => {
+                        const isRowLoading = actionPendingId === cat.id;
 
-                      return (
-                        <tr key={cat.id} className={!cat.isActive ? "row-inactive" : ""}>
-                          <td>
-                            <div className="table-title-fa">{cat.titleFa || "—"}</div>
-                            {cat.titleEn && (
-                              <div className="table-title-en" dir="ltr">
-                                {cat.titleEn}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <span className="code-badge" dir="ltr">
-                              {cat.code || "بدون کد"}
-                            </span>
-                          </td>
-                          <td className="table-path-cell" title={cat.parentPath}>
-                            {cat.parentPath}
-                          </td>
-                          <td style={{ textAlign: "center" }}>
-                            <span
-                              className={`status-pill ${
-                                cat.isActive ? "status-active" : "status-inactive"
-                              }`}
-                            >
-                              {cat.isActive ? "فعال" : "غیرفعال"}
-                            </span>
-                          </td>
-                          <td style={{ textAlign: "center" }}>
-                            {cat.isActive ? (
+                        return (
+                          <tr key={cat.id} className={!cat.isActive ? "row-inactive" : ""}>
+                            <td>
+                              <div className="table-title-fa">{cat.titleFa || "—"}</div>
+                              {cat.titleEn && (
+                                <div className="table-title-en" dir="ltr">
+                                  {cat.titleEn}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <span className="code-badge" dir="ltr">
+                                {cat.code || "بدون کد"}
+                              </span>
+                            </td>
+                            <td style={{ textAlign: "center" }}>
+                              {cat.isActive ? (
+                                <button
+                                  type="button"
+                                  className="btn-deactivate-action"
+                                  disabled={isRowLoading}
+                                  onClick={() => triggerDeactivationConfirm(cat)}
+                                >
+                                  {isRowLoading ? "در حال ثبت..." : "⛔ غیرفعال‌سازی"}
+                                </button>
+                              ) : (
+                                <span className="deactivated-label">غیرفعال شده</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* پیجینیشن ۱۰ تایی */}
+                {totalPages > 1 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginTop: "16px",
+                      padding: "8px 0",
+                    }}
+                  >
+                    <span style={{ fontSize: "13px", color: "#6b7280" }}>
+                      نمایش صفحه {currentPage} از {totalPages} (کل ردیف‌ها: {filteredCategories.length})
+                    </span>
+
+                    <div style={{ display: "flex", gap: "6px" }}>
+                      <button
+                        type="button"
+                        className="btn-cancel"
+                        disabled={currentPage <= 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        style={{ padding: "4px 10px", fontSize: "12px" }}
+                      >
+                        قبلی
+                      </button>
+
+                      {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                        .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+                        .map((p, idx, arr) => {
+                          const prev = arr[idx - 1];
+                          return (
+                            <React.Fragment key={p}>
+                              {prev && p - prev > 1 && <span style={{ padding: "4px" }}>...</span>}
                               <button
                                 type="button"
-                                className="btn-deactivate-action"
-                                disabled={isRowLoading}
-                                onClick={() => triggerDeactivationConfirm(cat)}
+                                onClick={() => setCurrentPage(p)}
+                                style={{
+                                  padding: "4px 10px",
+                                  fontSize: "12px",
+                                  borderRadius: "4px",
+                                  border: "1px solid #d1d5db",
+                                  backgroundColor: currentPage === p ? "#2563eb" : "#fff",
+                                  color: currentPage === p ? "#fff" : "#374151",
+                                  cursor: "pointer",
+                                  fontWeight: currentPage === p ? "bold" : "normal",
+                                }}
                               >
-                                {isRowLoading ? "در حال ثبت..." : "⛔ غیرفعال‌سازی"}
+                                {p}
                               </button>
-                            ) : (
-                              <span className="deactivated-label">غیرفعال شده</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </React.Fragment>
+                          );
+                        })}
+
+                      <button
+                        type="button"
+                        className="btn-cancel"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        style={{ padding: "4px 10px", fontSize: "12px" }}
+                      >
+                        بعدی
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
