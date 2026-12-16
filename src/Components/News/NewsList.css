@@ -285,6 +285,22 @@
   background-color: #e2e8f0;
 }
 
+.btn-tbl-deactivate {
+  background-color: #fff1f2;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+}
+
+.btn-tbl-deactivate:hover:not(:disabled) {
+  background-color: #ffe4e6;
+  color: #be123c;
+}
+
+.btn-tbl:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 /* صفحه‌بندی */
 .pagination-wrapper {
   display: flex;
@@ -313,30 +329,141 @@
   font-size: 0.85rem;
   color: #64748b;
 }
-/* استایل دکمه‌های فعال و غیرفعال‌سازی در جدول */
-.btn-tbl-activate {
-  background-color: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #bbf7d0;
+
+/* =========================================================
+   مدال تأیید غیرفعال‌سازی (کاملاً وسط‌چین با پس‌زمینه تیره و تار)
+========================================================= */
+
+/* پس‌زمینه تار کل صفحه */
+body.news-confirm-open {
+  overflow: hidden;
 }
 
-.btn-tbl-activate:hover:not(:disabled) {
-  background-color: #dcfce7;
-  color: #15803d;
+body.news-confirm-open::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(30, 41, 59, 0.45);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 
-.btn-tbl-deactivate {
-  background-color: #fff1f2;
-  color: #e11d48;
-  border: 1px solid #fecdd3;
+/* تنظیم دقیق کانتینر Toastify دقیقاً در مرکز صفحه */
+.Toastify__toast-container--top-center {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(480px, calc(100vw - 32px)) !important;
+  max-width: 480px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  z-index: 9999 !important;
 }
 
-.btn-tbl-deactivate:hover:not(:disabled) {
-  background-color: #ffe4e6;
-  color: #be123c;
+/* کارت دیالوگ سفید */
+.Toastify__toast.center-modal-toast {
+  display: block !important;
+  width: 100% !important;
+  min-height: auto !important;
+  margin: 0 !important;
+  padding: 26px 30px 22px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22) !important;
+  direction: rtl;
 }
 
-.btn-tbl:disabled {
-  opacity: 0.6;
-  cursor: wait;
+.center-modal-toast .Toastify__toast-body {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* چیدمان متن و عنوان دیالوگ */
+.modal-confirm-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  text-align: center;
+  direction: rtl;
+  font-family: inherit;
+}
+
+.modal-confirm-title {
+  margin: 0 0 14px 0;
+  color: #111827;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.modal-confirm-desc {
+  margin: 0 0 24px 0;
+  color: #334155;
+  font-size: 0.93rem;
+  line-height: 1.9;
+  word-break: break-word;
+}
+
+/* دکمه‌ها */
+.modal-confirm-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.modal-btn {
+  min-height: 38px;
+  padding: 7px 18px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease-in-out;
+}
+
+/* دکمه تأیید غیرفعال‌سازی (زرشکی / قرمز) */
+.modal-btn--confirm {
+  border: 1px solid #af1f24;
+  background-color: #af1f24;
+  color: #ffffff;
+}
+
+.modal-btn--confirm:hover {
+  border-color: #92171c;
+  background-color: #92171c;
+}
+
+/* دکمه انصراف (سفید با بوردر ملایم) */
+.modal-btn--cancel {
+  border: 1px solid #d1d5db;
+  background-color: #ffffff;
+  color: #374151;
+}
+
+.modal-btn--cancel:hover {
+  border-color: #9ca3af;
+  background-color: #f9fafb;
+}
+
+@media (max-width: 480px) {
+  .Toastify__toast-container--top-center {
+    width: calc(100vw - 24px) !important;
+  }
+
+  .Toastify__toast.center-modal-toast {
+    padding: 20px 16px !important;
+  }
 }

@@ -279,12 +279,10 @@ const AddNewsForm = () => {
     }
   };
 
-  // کمکی برای دریافت نام مناسب خبر از ریسپانس‌های مختلف API
   const getNewsTitle = (item) => {
     return item?.titleFa || item?.title || item?.name || "بدون عنوان";
   };
 
-  // انتخاب خبر از پاپ‌آپ جستجوی ویرایش جهت بارگذاری در فرم
   const handleSelectNewsForEdit = (newsItem) => {
     setFormData((prev) => ({
       ...prev,
@@ -301,7 +299,6 @@ const AddNewsForm = () => {
     toast.success("اطلاعات خبر برای ویرایش بارگذاری شد.");
   };
 
-  // جستجوی اخبار مرتبط متصل به API getNewsList
   const handleSearchRelatedNews = async (e) => {
     const query = e.target.value;
     setRelatedNewsQuery(query);
@@ -322,7 +319,6 @@ const AddNewsForm = () => {
         pageSize: 5,
       });
 
-      // بررسی اینکه آیا کاربر کلمه جدیدی تایپ کرده است یا نه (جلوگیری از race condition)
       if (currentRequestId !== relatedSearchRequestRef.current) return;
 
       const items =
@@ -332,7 +328,6 @@ const AddNewsForm = () => {
         (Array.isArray(response?.data?.items) && response.data.items) ||
         [];
 
-      // فیلتر کردن اخباری که قبلاً انتخاب شده‌اند
       const selectedIds = new Set(
         selectedRelatedNews.map((item) => String(item.id ?? item.newsId))
       );
@@ -495,6 +490,7 @@ const AddNewsForm = () => {
     setFormData({
       titleFa: "",
       titleEn: "",
+      code: "",
       summaryFa: "",
       summaryEn: "",
       contentFa: "",
@@ -502,11 +498,14 @@ const AddNewsForm = () => {
       captionFa: "",
       captionEn: "",
       category: "",
-      publishDate: "",
+      publishDate: new Date().toISOString().split("T")[0],
       author: "",
       status: 1,
+      provinceId: 0,
       isFeatured: false,
       isBreaking: false,
+      isAnimated: false,
+      hasSchedule: false,
     });
 
     setTagsFa([]);
@@ -526,14 +525,8 @@ const AddNewsForm = () => {
     if (galleryInputRef.current) galleryInputRef.current.value = "";
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!validateForm()) {
-      toast.error("لطفاً فیلدهای الزامی فرم را تکمیل فرمایید.");
-      return;
-    }
-
+  // ثبت و ارسال قطعی داده‌ها به سرور پس از تایید Toast
+  const processSubmit = async () => {
     setIsSubmitting(true);
 
     try {
@@ -560,7 +553,6 @@ const AddNewsForm = () => {
         isFeatured: Boolean(formData.isFeatured),
         provinceId: Number(formData.provinceId) || 0,
         deactivateAt: "2026-10-19T04:33:00.066Z",
-        // در صورت نیاز سرور به آی‌دی‌های اخبار مرتبط:
         relatedNewsIds: selectedRelatedNews.map((n) => n.id ?? n.newsId),
       };
 
@@ -604,6 +596,67 @@ const AddNewsForm = () => {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // دریافت تاییدیه Toast قبل از فراخوانی processSubmit
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    if (!validateForm()) {
+      toast.error("لطفاً فیلدهای الزامی فرم را تکمیل فرمایید.");
+      return;
+    }
+
+    toast(
+      ({ closeToast }) => (
+        <div style={{ direction: "rtl", textAlign: "right", fontFamily: "inherit" }}>
+          <p style={{ margin: "0 0 10px 0", fontSize: "0.95rem", fontWeight: "bold" }}>
+            آیا از ثبت و ارسال این خبر اطمینان دارید؟
+          </p>
+          <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              onClick={() => {
+                closeToast();
+                processSubmit();
+              }}
+              style={{
+                backgroundColor: "#2e7d32",
+                color: "#fff",
+                border: "none",
+                borderRadius: "4px",
+                padding: "6px 14px",
+                cursor: "pointer",
+                fontSize: "0.85rem",
+              }}
+            >
+              بله، ثبت شود
+            </button>
+            <button
+              type="button"
+              onClick={closeToast}
+              style={{
+                backgroundColor: "#757575",
+                color: "#fff",
+                border: "none",
+                borderRadius: "4px",
+                padding: "6px 14px",
+                cursor: "pointer",
+                fontSize: "0.85rem",
+              }}
+            >
+              انصراف
+            </button>
+          </div>
+        </div>
+      ),
+      {
+        autoClose: false,
+        closeOnClick: false,
+        draggable: false,
+        position: "top-center",
+      }
+    );
   };
 
   const renderLanguageSwitch = (fieldKey) => (
